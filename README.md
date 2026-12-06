@@ -60,7 +60,7 @@ node --experimental-strip-types --test tests/accounting.test.ts
 
 ## Aboua branding and languages
 
-The supplied club logo is preserved in `public/aboua-logo.png`; its ladybird detail is used for installation icons. The visual identity uses the club's red, charcoal and white. `node scripts/create-brand-assets.mjs` regenerates the icons and default Portuguese manifest from that asset.
+The supplied club logo is preserved in `public/aboua-logo-short.png`; its ladybird detail is used for installation icons. The visual identity uses the club's red, charcoal and white. `node scripts/create-brand-assets.mjs` regenerates the icons and default Portuguese manifest from that asset.
 
 Portuguese from Portugal (`pt-PT`) is the default. The always-visible PT/EN selector changes the interface, accessibility labels, dates, currency formatting, validation messages and manual reports. The preference is stored on the current device. Associate names, destinations, key locations and other club-entered content are never automatically translated. Automatic report emails use the language selected by the person finishing that usage; without a language header they default to Portuguese. Offline navigation also uses the last selected language when the service worker has received that preference.
 
