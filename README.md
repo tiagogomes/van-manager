@@ -14,17 +14,17 @@ A mobile-friendly, installable web app for a paragliding club's shared van. Buil
 
 - **Bookings:** Request local lifts or an away trip with organiser, destination/area and first/last calendar days. Requests confirm immediately; overlapping live bookings are blocked. A reservation can be cancelled before it starts. There is no separate approval role.
 - **Start:** Record the entry odometer. One usage can be active at a time. The entry cannot be below the last van reading.
-- **Local lifts:** Record each lift separately with named pilots, exactly one driver, and optional supporters. Only pilots pay. Drivers/supporters can change roles between lifts. Names identify people; use consistent names across lifts.
+- **Local lifts:** Record each lift separately with named pilots, exactly one driver, and optional supporters. Only pilots pay, with cash or one raffle ticket per lift. Record each payment while the usage is active. Drivers/supporters can change roles between lifts. Names identify people; use consistent names across lifts.
 - **Trips:** Enter all paying passengers and an optional designated driver at departure. The designated driver is exempt, and an agreed driver fee is included in the passenger split. Without a designated driver everyone pays. The roster and fee are fixed when starting.
-- **Fuel:** During active usage, register the payer, amount, odometer, optional litres and receipt reference. The club repays the payer separately; receipt amounts are not added on top of the indexed passenger fuel charge. The Expenses ledger tracks reimbursement status.
+- **Fuel:** During active usage, register the payer, amount, odometer, optional litres and receipt reference. Choose personal funds, van cash, or a split. The club repays only the personal advance; receipt amounts are not added on top of the indexed passenger fuel charge. The Expenses ledger tracks reimbursement status.
 - **Finish:** Record the return odometer and key handover. The key location defaults to the previous location. The return odometer cannot be below entry or any fuel-filling reading.
 - **Settle:** Completed usage shows each passenger's charge, payment status, driver payout and fuel claims. Download a text report or export all records as JSON.
 
 ## Accounting
 
-All payable amounts are stored in euro cents. Lift revenue is the sum of paying pilots across individual lifts. A trip's fuel component is rounded to cents (`distance × saved fuel rate`), as is its usage component. Add the agreed driver fee and divide among non-driver passengers. Remainder cents are assigned in roster order so individual charges sum exactly to the total. The driver receives the agreed fee; the remaining trip revenue belongs to the club. Supporter exemptions apply to local lifts.
+All payable amounts are stored in euro cents. Cash lift charges include only cash-paid or unpaid lifts. Each ticket-paid lift contributes exactly one ticket and no monetary amount. A trip's fuel component is rounded to cents (`distance × saved fuel rate`), as is its usage component. Add the agreed driver fee and divide among non-driver passengers. Remainder cents are assigned in roster order so individual charges sum exactly to the total. The driver receives the agreed fee; the remaining trip revenue belongs to the club. Supporter exemptions apply to local lifts.
 
-Rates are copied at booking time. Later changes apply only to new bookings. Fuel receipts create separate reimbursement claims; this app does not net claims or driver payouts against a passenger's charge. Payment and reimbursement toggles are bookkeeping only: they do not move money. Completed usage records are retained; they are not editable beyond payment/reimbursement status in this first version.
+Rates are copied at booking time. Later changes apply only to new bookings. Only the personally advanced portion of a fuel receipt creates a reimbursement claim; this app does not net claims or driver payouts against a passenger's charge. Payment and reimbursement toggles are bookkeeping only: they do not move money. Completed usage records are retained; they are not editable beyond payment/reimbursement status in this first version.
 
 ## Access and data
 
@@ -86,3 +86,22 @@ node --experimental-strip-types --test tests/accounting.test.ts tests/language.t
 ~~~
 
 After scripts/test-workflows.mjs initializes a fresh disposable local QA database, scripts/test-booking-days.mjs adds boundary, invalid-date, start-day and simultaneous-request checks. Both scripts refuse remote hosts. Their fictitious QA bookings must never be copied into production.
+
+
+## Per-lift payments, tickets and van cash
+
+Each pilot on each lift has an independent payment status: Unpaid, Cash received, or Raffle ticket. Update it during active usage or after completion. Drivers and supporters remain exempt. The summary distinguishes cash collected, the number of tickets used, and the remaining cash due. **One ticket pays one lift. Tickets have no euro value, never create cash income, and are excluded from monetary charge totals.** Changing the cash price does not change the ticket count. This is a manual ticket collection count, without a separate ticket inventory.
+
+Cash receipts enter the shared van cash ledger and carry over between usages. Fuel can be paid entirely with this balance, entirely by an associate, or with a split. The receipt always retains its full total, but only the amount personally advanced needs reimbursement. For example, a EUR 10 receipt funded with EUR 6 of van cash leaves EUR 4 to reimburse. Fuel funded entirely with van cash has no reimbursement action. Marking a personal claim reimbursed records settlement outside the van cash ledger. Trip passenger payment markers also remain separate from this lift-cash ledger.
+
+Open Expenses → Count / reconcile cash to record the physical opening balance, count corrections, or cash handed to the club, with a reason. The ledger records signed receipt, correction, fuel and count-adjustment entries. Payment corrections reverse previously recorded cash. A correction cannot make the balance negative after that cash has been spent. Cash receipt updates are idempotent and all ledger/receipt updates use the existing versioned database write, preventing concurrent overspending. These actions record bookkeeping; they do not transfer money.
+
+Older paid flags remain settled as Paid previously and do not invent cash receipts. Older fuel records default to zero van cash and retain their original reimbursement amount. On first use, count any cash already physically in the van. JSON exports include the cash ledger. Reports in PT/EN list per-lift payments, ticket counts, cash receipts, fuel funding and actual reimbursement amounts separately.
+
+Run all 25 unit checks with:
+
+~~~powershell
+node --experimental-strip-types --test tests/*.test.ts
+~~~
+
+After scripts/test-workflows.mjs initializes a fresh local QA database, scripts/test-cash-workflows.mjs covers active per-lift payments, tickets, idempotency, split/full fuel funding, actual reimbursements, corrections, cross-usage cash, simultaneous fuel requests, physical counting and public privacy. Local QA records must never be copied into production.
