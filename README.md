@@ -12,7 +12,7 @@ A mobile-friendly, installable web app for a paragliding club's shared van. Buil
 
 ## Club workflow
 
-- **Bookings:** Request local lifts or an away trip with organiser, destination/area and a time window. Requests confirm immediately; overlapping live bookings are blocked. A reservation can be cancelled before it starts. There is no separate approval role.
+- **Bookings:** Request local lifts or an away trip with organiser, destination/area and first/last calendar days. Requests confirm immediately; overlapping live bookings are blocked. A reservation can be cancelled before it starts. There is no separate approval role.
 - **Start:** Record the entry odometer. One usage can be active at a time. The entry cannot be below the last van reading.
 - **Local lifts:** Record each lift separately with named pilots, exactly one driver, and optional supporters. Only pilots pay. Drivers/supporters can change roles between lifts. Names identify people; use consistent names across lifts.
 - **Trips:** Enter all paying passengers and an optional designated driver at departure. The designated driver is exempt, and an agreed driver fee is included in the passenger split. Without a designated driver everyone pays. The roster and fee are fixed when starting.
@@ -69,3 +69,20 @@ Run both accounting and language checks with:
 ```powershell
 node --experimental-strip-types --test tests/accounting.test.ts tests/language.test.ts
 ```
+
+
+## Whole-day reservations
+
+New bookings store inclusive first and last days as YYYY-MM-DD values, without a time or timezone offset. A single-day booking uses the same value for both fields. The first and last days are both occupied, so 12–14 December conflicts with another booking on the 12th or 14th; the next free day is the 15th. Active and reserved usages block new reservations. Cancelling a booking or completing a usage releases its dates.
+
+The server validates real calendar dates, ordering, non-past start days and overlapping ranges. Versioned D1 writes also prevent competing concurrent requests from both succeeding. Usage can start only within its reserved day range, and starting records a separate timestamp without changing the booked days. Actual lift/fuel/start/finish event timestamps are retained for the logbook.
+
+Existing timed records remain intact. For availability, their occupied calendar days are interpreted in Europe/Lisbon, respecting the earlier exclusive end timestamp and daylight saving. Dates appear under the organiser in upcoming lists on all screen sizes.
+
+Run the 15 unit checks with:
+
+~~~powershell
+node --experimental-strip-types --test tests/accounting.test.ts tests/language.test.ts tests/bookings.test.ts
+~~~
+
+After scripts/test-workflows.mjs initializes a fresh disposable local QA database, scripts/test-booking-days.mjs adds boundary, invalid-date, start-day and simultaneous-request checks. Both scripts refuse remote hosts. Their fictitious QA bookings must never be copied into production.

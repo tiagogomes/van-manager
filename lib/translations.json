@@ -304,5 +304,14 @@
   "Usage saved. Automatic email needs a configured sender. Use the email draft.": "Utilização guardada. O envio automático precisa de um remetente configurado. Usa «Preparar email».",
   "Usage saved and email sent.": "Utilização guardada e email enviado.",
   "Usage saved. Email failed; use the email draft.": "Utilização guardada. O envio do email falhou; usa «Preparar email».",
-  "Club van": "Carrinha do clube"
+  "Club van": "Carrinha do clube",
+  "First day": "Primeiro dia",
+  "Last day": "Último dia",
+  "Both days are included. Rates are saved with this booking.": "O primeiro e o último dia estão incluídos. As tarifas ficam guardadas com a reserva.",
+  "Reservations cover whole days, including the first and last day. Overlapping reservations are blocked.": "As reservas abrangem dias completos, incluindo o primeiro e o último dia. Não são permitidas sobreposições.",
+  "Choose valid booking dates (no times).": "Escolhe datas válidas para a reserva, sem horas.",
+  "The last day must be on or after the first day.": "O último dia tem de ser igual ou posterior ao primeiro dia.",
+  "The van is already reserved on one or more of these days.": "A carrinha já está reservada num ou mais destes dias.",
+  "Choose today or a future day.": "Escolhe o dia de hoje ou uma data futura.",
+  "This reservation cannot start before its first day.": "Esta reserva só pode ser iniciada a partir do primeiro dia reservado."
 }

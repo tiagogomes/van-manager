@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import {bookingDay} from '../lib/bookings.ts';
 const base=process.env.TEST_BASE_URL||'http://localhost:5173';
 if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw new Error('Workflow checks are restricted to a disposable local preview.');
 let cookie='',version;
 async function read(member=true){const r=await fetch(base+'/api/club',{headers:member?{Cookie:cookie}:{}});const d=await r.json();assert.equal(r.status,200,JSON.stringify(d));if(member)version=d.version;return d;}
 async function post(body,status=200,extra={}){const r=await fetch(base+'/api/club',{method:'POST',headers:{Origin:base,'Content-Type':'application/json',Cookie:cookie,...extra},body:JSON.stringify({version,...body})});const d=await r.json();assert.equal(r.status,status,JSON.stringify(d));if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];if(r.ok)await read();return d;}
-const start=new Date(Date.now()+60000).toISOString(),end=new Date(Date.now()+3600000).toISOString();
+const start=bookingDay(new Date().toISOString()),end=start;
 const pub=await read(false);assert.equal(pub.setup,true,'Run only against a fresh disposable local database.');assert.equal(pub.settings,undefined);
 const signin=await fetch(base+'/signin-with-chatgpt?return_to=/',{redirect:'manual'});cookie=signin.headers.get('set-cookie').split(';')[0];
 await post({action:'setup',club:'QA Flight Club',key:'QA clubhouse',km:1000,password:'Temporary-QA-password-2026'},200,{'oai-authenticated-user-id':'local_qa'});
