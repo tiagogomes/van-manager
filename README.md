@@ -1,107 +1,88 @@
-# Van Manager
+# Carrinha Aboua · Van Manager
 
-A mobile-friendly, installable web app for a paragliding club's shared van. Built with React/Vinext and a Cloudflare D1 database, hosted through Sites. No separate Vercel, Neon or Firebase account is needed for the hosted version.
+An installable web app for the shared van of Aboua Aboua Parapente.
 
-## First use
+**App:** [van-manager-flight-club.boiledpenny4.chatgpt.site](https://van-manager-flight-club.boiledpenny4.chatgpt.site)
+**Source:** [tiagogomes/van-manager](https://github.com/tiagogomes/van-manager)
 
-1. Open the private deployed Site while signed into your ChatGPT account.
-2. Select **Set up the club**. Enter the club name, actual odometer reading, key location and a shared password of at least 12 characters.
-3. Open **Settings** and replace the example rates (EUR 5 per lift; EUR 0.18 fuel/km; EUR 0.12 usage/km) with your club's rates.
-4. Review the app before changing the Site's audience to public. The initial deployment is owner-only. Public hosting is necessary for anonymous status checks and shared-password access without ChatGPT accounts. Complete initial setup while owner-private: the initial setup endpoint trusts a platform-authenticated user, and the platform's private access boundary restricts that user to the owner.
-5. Associates can install from their browser's **Install app** or **Add to Home Screen** menu. HTTPS is required in production. The app requires connectivity for operational data; offline navigation shows an explanatory screen.
+Portuguese from Portugal is the default, with a persistent PT/EN selector. Public visitors can see availability. The shared club password unlocks bookings, the key location, usage records and accounting.
 
-## Club workflow
+## Using the app
 
-- **Bookings:** Request local lifts or an away trip with organiser, destination/area and first/last calendar days. Requests confirm immediately; overlapping live bookings are blocked. A reservation can be cancelled before it starts. There is no separate approval role.
-- **Start:** Record the entry odometer. One usage can be active at a time. The entry cannot be below the last van reading.
-- **Local lifts:** Record each lift separately with named pilots, exactly one driver, and optional supporters. Only pilots pay, with cash or one raffle ticket per lift. Record each payment while the usage is active. Drivers/supporters can change roles between lifts. Names identify people; use consistent names across lifts.
-- **Trips:** Enter all paying passengers and an optional designated driver at departure. The designated driver is exempt, and an agreed driver fee is included in the passenger split. Without a designated driver everyone pays. The roster and fee are fixed when starting.
-- **Fuel:** During active usage, register the payer, amount, odometer, optional litres and receipt reference. Choose personal funds, van cash, or a split. The club repays only the personal advance; receipt amounts are not added on top of the indexed passenger fuel charge. The Expenses ledger tracks reimbursement status.
-- **Finish:** Record the return odometer and key handover. The key location defaults to the previous location. The return odometer cannot be below entry or any fuel-filling reading.
-- **Settle:** Completed usage shows each passenger's charge, payment status, driver payout and fuel claims. Download a text report or export all records as JSON.
+- **Bookings:** Reserve inclusive first/last calendar days. A booking for 12–14 December occupies all three days. Overlapping reserved/active usages are rejected on the server, including competing simultaneous requests. Cancelled and completed usages release their dates.
+- **Start usage:** Record the entry odometer. One usage can be active at a time, and it can only start within its reserved day range.
+- **Local lifts:** Record the pilots, exactly one driver and any supporters on each lift. Drivers and supporters are exempt. Each pilot can be marked unpaid, cash received, or paid with one raffle ticket while the usage is still active.
+- **Tickets:** One ticket pays one lift. Tickets are counted separately, have no monetary value and never increase van cash. This is a manual collection count, without a separate ticket inventory.
+- **Trips:** Record the paying passengers and an optional designated driver at departure. The driver is exempt, and an agreed driver fee is included in the passenger split. Without a designated driver everyone contributes.
+- **Fuel:** Choose personal funds, van cash, or a split. The full receipt is retained, but only the associate's personal advance needs reimbursement. A EUR 10 receipt funded by EUR 6 of van cash leaves EUR 4 to reimburse. Fuel receipts do not add another passenger fuel charge.
+- **Van cash:** Cash received for lifts enters a shared ledger and carries between usages. Fuel spending reduces it immediately. Expenses → Count / reconcile cash records an opening count, corrections or cash handed to the club, with a reason. Corrections cannot make the balance negative after cash has been spent.
+- **Finish:** Record the return odometer and key handover. The key location defaults to the previous one. Readings cannot go backwards.
+- **Reports:** Track outstanding payments and reimbursements, download a usage report, prepare an email draft or export club records and the cash ledger as JSON.
 
-## Accounting
+Rates are copied at booking time. Trip fuel and usage components are rounded to cents before splitting; remainder cents are assigned in roster order so charges sum exactly. Ticket-paid lifts are excluded from monetary charge totals. Payment markers record bookkeeping and do not transfer money. Marking a reimbursement paid records settlement outside the van cash ledger. Trip passenger payment markers also remain separate from lift cash receipts.
 
-All payable amounts are stored in euro cents. Cash lift charges include only cash-paid or unpaid lifts. Each ticket-paid lift contributes exactly one ticket and no monetary amount. A trip's fuel component is rounded to cents (`distance × saved fuel rate`), as is its usage component. Add the agreed driver fee and divide among non-driver passengers. Remainder cents are assigned in roster order so individual charges sum exactly to the total. The driver receives the agreed fee; the remaining trip revenue belongs to the club. Supporter exemptions apply to local lifts.
+Existing paid records remain settled without inventing cash receipts. On first using the cash ledger, count the money already physically in the van. Every associate using the shared password has the same management permissions. Sessions expire after seven days; changing the password currently leaves existing sessions valid until expiry or logout.
 
-Rates are copied at booking time. Later changes apply only to new bookings. Only the personally advanced portion of a fuel receipt creates a reimbursement claim; this app does not net claims or driver payouts against a passenger's charge. Payment and reimbursement toggles are bookkeeping only: they do not move money. Completed usage records are retained; they are not editable beyond payment/reimbursement status in this first version.
+## Hosting and data
 
-## Access and data
+The production app runs on Sites using a Cloudflare Worker and a shared D1 database. No separate Vercel, Neon or Firebase account is required for this deployment. `.openai/hosting.json` identifies the existing Site and its `DB` binding. The production database is independent of this repository and local development data.
 
-Anonymous API responses contain only club name, availability, active mode and expected return. Key location, passenger names, costs, organisers and booking details require the club password. Password hashes use salted PBKDF2-SHA256 (100,000 iterations); session cookies are HttpOnly, SameSite=Strict and Secure over HTTPS, with seven-day expiry. Login attempts are limited per platform-provided IP. State changes require a same-origin request and a current state version, preventing lost concurrent updates. Every unlocked associate has the same management permissions, including settings; there is no separate administrator role. Password changes currently leave existing sessions valid until logout/expiry. Forgotten-password recovery requires maintenance by the Site owner.
+GitHub stores the source and runs validation on pushes and pull requests. **A GitHub push does not automatically deploy the Site.** Publish application changes through the Sites build/source/deployment workflow, preserving the existing Site ID and database binding. The owner manages the Site audience through Sites; public hosting allows status checks and shared-password access without a ChatGPT account.
 
-The shared state is stored in a versioned D1 record. This suits a small club; very large histories should be moved to normalized tables and paginated endpoints before the record approaches D1's row limit. JSON export is a portable records copy, not an automated backup/restore service. Browser storage and service-worker caches never hold club records. Local QA records and database state are ignored by Git and never deployed.
+Initial club setup must be completed while the Site is owner-private. The deployed club has already been initialized; share its existing club password only with associates. For a new installation, keep it private, complete setup, confirm rates/odometer/key location and then enable public access.
+
+Anonymous API responses contain only club name, availability, active mode and expected return. All club records require a server-validated session. Passwords use salted PBKDF2-SHA256; cookies are HttpOnly, SameSite=Strict and Secure over HTTPS. Requests changing data require a matching origin and current state version. The service worker stores only the language preference, never club records. Operational use requires an internet connection.
+
+The database stores a versioned club record suited to a small club. Before very large histories approach D1's row limit, move histories and ledger entries to normalized, paginated tables. JSON exports provide a portable records copy; automated backup/restore is not currently configured. Forgotten-password recovery requires maintenance by the Site owner.
 
 ## Optional automatic email
 
-Configure `RESEND_API_KEY` and `EMAIL_FROM` as server-side environment secrets through Sites. The sender must be verified with Resend. Set the destination club email and enable automatic reports in Settings. Completed usage triggers a plain-text email with a stable idempotency key. Usage is saved before email is attempted; a failed email produces a visible message and can be sent using the manual email draft. The current version has no background email queue or automatic retry. Without sender credentials, downloadable reports and `mailto:` drafts work without an email service. Resend may have its own service costs/limits.
+Downloadable reports and email drafts work without an email provider. For automatic reports, configure these **server-side Sites secrets**:
 
-## Development on Windows
+```text
+RESEND_API_KEY
+EMAIL_FROM
+```
 
-Requires Node.js 22.13+ (tested with 24), npm, Git and tar. From this directory:
+Use a verified Resend sender, set the club destination email in Settings and enable automatic reports. Emails use the language of the person finishing usage. Usage is saved before email is attempted. Failures are reported visibly; this version has no background email queue or automatic retry. Keep real credentials out of Git and client code.
 
-```powershell
-node C:/Users/Tiago/.codex/plugins/cache/openai-curated-remote/sites/1.1.7/scripts/install-dependencies.mjs
+## Development
+
+Requires Node.js 24+, npm, Git and tar. `.nvmrc` selects Node 24. From a clone:
+
+```sh
+npm run install:ci
 npm run build
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_rapid_mole_man.sql
 npm run dev -- --port 5173
 ```
 
-Apply the local migration once per new local database. Local sign-in uses the starter's simulated ChatGPT sign-in, never production identity. Development and production databases are separate. Do not copy `.wrangler`, `.env*`, or `.sites-runtime` to production.
+Apply the local migration once per new local database. Open `http://localhost:5173`. First-time local setup uses the starter's simulated ChatGPT sign-in at `/signin-with-chatgpt?return_to=/`; it is excluded from production builds. Local and production databases are separate. `.wrangler/`, `.sites-runtime/`, output archives and real environment files are ignored by Git.
 
-## Verification
+The supplied wordmark is `public/aboua-logo-short.png`. `node scripts/create-brand-assets.mjs` regenerates installation icons from its ladybird detail. Translations are in `lib/translations.json`; date-only booking logic and cash accounting live in `lib/bookings.ts` and `lib/cash.ts`.
 
-```powershell
-node node_modules/typescript/bin/tsc --noEmit
-node --experimental-strip-types --test tests/accounting.test.ts
+## Validation
+
+```sh
+npm run typecheck
+npm test
+npm run build
 ```
 
-`scripts/test-workflows.mjs` exercises the HTTP API against a **fresh disposable local database** with the dev server running. It creates fictitious QA records and a temporary QA password, and refuses to run against an initialized club. Do not run it on a live club database. It covers shared login, privacy, booking conflicts, optimistic concurrency, odometer limits, lift roles, fuel, key handover and settlements. The six accounting tests cover exact splits, no-driver trips, exempt roles, fuel separation, fractional-cent rates and historical pricing. Browser checks cover public/member screens and the mobile booking/report layouts.
+The 25 unit tests cover exact splits, driver/supporter exemptions, inclusive booking dates, legacy timed bookings, per-lift payments, ticket counts without monetary values, fuel funding, actual reimbursements, cash corrections, carryover and PT/EN reports. GitHub Actions runs type checking, tests and a production build on `main` and pull requests.
 
-## Aboua branding and languages
+The following HTTP checks require a **fresh disposable local database** with the development server running:
 
-The supplied club logo is preserved in `public/aboua-logo-short.png`; its ladybird detail is used for installation icons. The visual identity uses the club's red, charcoal and white. `node scripts/create-brand-assets.mjs` regenerates the icons and default Portuguese manifest from that asset.
-
-Portuguese from Portugal (`pt-PT`) is the default. The always-visible PT/EN selector changes the interface, accessibility labels, dates, currency formatting, validation messages and manual reports. The preference is stored on the current device. Associate names, destinations, key locations and other club-entered content are never automatically translated. Automatic report emails use the language selected by the person finishing that usage; without a language header they default to Portuguese. Offline navigation also uses the last selected language when the service worker has received that preference.
-
-Run both accounting and language checks with:
-
-```powershell
-node --experimental-strip-types --test tests/accounting.test.ts tests/language.test.ts
+```sh
+node --experimental-strip-types scripts/test-workflows.mjs
+node --experimental-strip-types scripts/test-booking-days.mjs
 ```
 
+For the cash workflow instead, run `test-workflows.mjs` on a fresh database and then:
 
-## Whole-day reservations
+```sh
+node --experimental-strip-types scripts/test-cash-workflows.mjs
+```
 
-New bookings store inclusive first and last days as YYYY-MM-DD values, without a time or timezone offset. A single-day booking uses the same value for both fields. The first and last days are both occupied, so 12–14 December conflicts with another booking on the 12th or 14th; the next free day is the 15th. Active and reserved usages block new reservations. Cancelling a booking or completing a usage releases its dates.
+These scripts refuse non-local hosts and create fictitious QA journeys and a test-only password. They must never be run against or copied into a live club database. Browser QA covers public/member screens, date-only bookings, per-lift payments, split fuel funding and mobile layout in PT/EN.
 
-The server validates real calendar dates, ordering, non-past start days and overlapping ranges. Versioned D1 writes also prevent competing concurrent requests from both succeeding. Usage can start only within its reserved day range, and starting records a separate timestamp without changing the booked days. Actual lift/fuel/start/finish event timestamps are retained for the logbook.
-
-Existing timed records remain intact. For availability, their occupied calendar days are interpreted in Europe/Lisbon, respecting the earlier exclusive end timestamp and daylight saving. Dates appear under the organiser in upcoming lists on all screen sizes.
-
-Run the 15 unit checks with:
-
-~~~powershell
-node --experimental-strip-types --test tests/accounting.test.ts tests/language.test.ts tests/bookings.test.ts
-~~~
-
-After scripts/test-workflows.mjs initializes a fresh disposable local QA database, scripts/test-booking-days.mjs adds boundary, invalid-date, start-day and simultaneous-request checks. Both scripts refuse remote hosts. Their fictitious QA bookings must never be copied into production.
-
-
-## Per-lift payments, tickets and van cash
-
-Each pilot on each lift has an independent payment status: Unpaid, Cash received, or Raffle ticket. Update it during active usage or after completion. Drivers and supporters remain exempt. The summary distinguishes cash collected, the number of tickets used, and the remaining cash due. **One ticket pays one lift. Tickets have no euro value, never create cash income, and are excluded from monetary charge totals.** Changing the cash price does not change the ticket count. This is a manual ticket collection count, without a separate ticket inventory.
-
-Cash receipts enter the shared van cash ledger and carry over between usages. Fuel can be paid entirely with this balance, entirely by an associate, or with a split. The receipt always retains its full total, but only the amount personally advanced needs reimbursement. For example, a EUR 10 receipt funded with EUR 6 of van cash leaves EUR 4 to reimburse. Fuel funded entirely with van cash has no reimbursement action. Marking a personal claim reimbursed records settlement outside the van cash ledger. Trip passenger payment markers also remain separate from this lift-cash ledger.
-
-Open Expenses → Count / reconcile cash to record the physical opening balance, count corrections, or cash handed to the club, with a reason. The ledger records signed receipt, correction, fuel and count-adjustment entries. Payment corrections reverse previously recorded cash. A correction cannot make the balance negative after that cash has been spent. Cash receipt updates are idempotent and all ledger/receipt updates use the existing versioned database write, preventing concurrent overspending. These actions record bookkeeping; they do not transfer money.
-
-Older paid flags remain settled as Paid previously and do not invent cash receipts. Older fuel records default to zero van cash and retain their original reimbursement amount. On first use, count any cash already physically in the van. JSON exports include the cash ledger. Reports in PT/EN list per-lift payments, ticket counts, cash receipts, fuel funding and actual reimbursement amounts separately.
-
-Run all 25 unit checks with:
-
-~~~powershell
-node --experimental-strip-types --test tests/*.test.ts
-~~~
-
-After scripts/test-workflows.mjs initializes a fresh local QA database, scripts/test-cash-workflows.mjs covers active per-lift payments, tickets, idempotency, split/full fuel funding, actual reimbursements, corrections, cross-usage cash, simultaneous fuel requests, physical counting and public privacy. Local QA records must never be copied into production.
