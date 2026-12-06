@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Van Manager · Flight Club",
-  description: "One van. More flying. Shared bookings, lifts and trip costs for your club.",
+  title: "Carrinha · Aboua Aboua Parapente",
+  description: "A carrinha da Aboua: reservas, subidas locais, viagens e contas partilhadas.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Van Manager", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Carrinha Aboua", statusBarStyle: "default" },
   icons: {
-    icon: "/favicon.svg",
-    shortcut: "/favicon.svg",
+    icon: "/icon-192.png",
+    shortcut: "/icon-192.png",
+    apple: "/apple-touch-icon.png",
   },
 };
 
@@ -18,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="pt-PT">
       <body className="antialiased">{children}</body>
     </html>
   );

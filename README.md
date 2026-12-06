@@ -57,3 +57,15 @@ node --experimental-strip-types --test tests/accounting.test.ts
 ```
 
 `scripts/test-workflows.mjs` exercises the HTTP API against a **fresh disposable local database** with the dev server running. It creates fictitious QA records and a temporary QA password, and refuses to run against an initialized club. Do not run it on a live club database. It covers shared login, privacy, booking conflicts, optimistic concurrency, odometer limits, lift roles, fuel, key handover and settlements. The six accounting tests cover exact splits, no-driver trips, exempt roles, fuel separation, fractional-cent rates and historical pricing. Browser checks cover public/member screens and the mobile booking/report layouts.
+
+## Aboua branding and languages
+
+The supplied club logo is preserved in `public/aboua-logo.png`; its ladybird detail is used for installation icons. The visual identity uses the club's red, charcoal and white. `node scripts/create-brand-assets.mjs` regenerates the icons and default Portuguese manifest from that asset.
+
+Portuguese from Portugal (`pt-PT`) is the default. The always-visible PT/EN selector changes the interface, accessibility labels, dates, currency formatting, validation messages and manual reports. The preference is stored on the current device. Associate names, destinations, key locations and other club-entered content are never automatically translated. Automatic report emails use the language selected by the person finishing that usage; without a language header they default to Portuguese. Offline navigation also uses the last selected language when the service worker has received that preference.
+
+Run both accounting and language checks with:
+
+```powershell
+node --experimental-strip-types --test tests/accounting.test.ts tests/language.test.ts
+```
