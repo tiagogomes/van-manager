@@ -1,0 +1,59 @@
+# Van Manager
+
+A mobile-friendly, installable web app for a paragliding club's shared van. Built with React/Vinext and a Cloudflare D1 database, hosted through Sites. No separate Vercel, Neon or Firebase account is needed for the hosted version.
+
+## First use
+
+1. Open the private deployed Site while signed into your ChatGPT account.
+2. Select **Set up the club**. Enter the club name, actual odometer reading, key location and a shared password of at least 12 characters.
+3. Open **Settings** and replace the example rates (EUR 5 per lift; EUR 0.18 fuel/km; EUR 0.12 usage/km) with your club's rates.
+4. Review the app before changing the Site's audience to public. The initial deployment is owner-only. Public hosting is necessary for anonymous status checks and shared-password access without ChatGPT accounts. Complete initial setup while owner-private: the initial setup endpoint trusts a platform-authenticated user, and the platform's private access boundary restricts that user to the owner.
+5. Associates can install from their browser's **Install app** or **Add to Home Screen** menu. HTTPS is required in production. The app requires connectivity for operational data; offline navigation shows an explanatory screen.
+
+## Club workflow
+
+- **Bookings:** Request local lifts or an away trip with organiser, destination/area and a time window. Requests confirm immediately; overlapping live bookings are blocked. A reservation can be cancelled before it starts. There is no separate approval role.
+- **Start:** Record the entry odometer. One usage can be active at a time. The entry cannot be below the last van reading.
+- **Local lifts:** Record each lift separately with named pilots, exactly one driver, and optional supporters. Only pilots pay. Drivers/supporters can change roles between lifts. Names identify people; use consistent names across lifts.
+- **Trips:** Enter all paying passengers and an optional designated driver at departure. The designated driver is exempt, and an agreed driver fee is included in the passenger split. Without a designated driver everyone pays. The roster and fee are fixed when starting.
+- **Fuel:** During active usage, register the payer, amount, odometer, optional litres and receipt reference. The club repays the payer separately; receipt amounts are not added on top of the indexed passenger fuel charge. The Expenses ledger tracks reimbursement status.
+- **Finish:** Record the return odometer and key handover. The key location defaults to the previous location. The return odometer cannot be below entry or any fuel-filling reading.
+- **Settle:** Completed usage shows each passenger's charge, payment status, driver payout and fuel claims. Download a text report or export all records as JSON.
+
+## Accounting
+
+All payable amounts are stored in euro cents. Lift revenue is the sum of paying pilots across individual lifts. A trip's fuel component is rounded to cents (`distance × saved fuel rate`), as is its usage component. Add the agreed driver fee and divide among non-driver passengers. Remainder cents are assigned in roster order so individual charges sum exactly to the total. The driver receives the agreed fee; the remaining trip revenue belongs to the club. Supporter exemptions apply to local lifts.
+
+Rates are copied at booking time. Later changes apply only to new bookings. Fuel receipts create separate reimbursement claims; this app does not net claims or driver payouts against a passenger's charge. Payment and reimbursement toggles are bookkeeping only: they do not move money. Completed usage records are retained; they are not editable beyond payment/reimbursement status in this first version.
+
+## Access and data
+
+Anonymous API responses contain only club name, availability, active mode and expected return. Key location, passenger names, costs, organisers and booking details require the club password. Password hashes use salted PBKDF2-SHA256 (100,000 iterations); session cookies are HttpOnly, SameSite=Strict and Secure over HTTPS, with seven-day expiry. Login attempts are limited per platform-provided IP. State changes require a same-origin request and a current state version, preventing lost concurrent updates. Every unlocked associate has the same management permissions, including settings; there is no separate administrator role. Password changes currently leave existing sessions valid until logout/expiry. Forgotten-password recovery requires maintenance by the Site owner.
+
+The shared state is stored in a versioned D1 record. This suits a small club; very large histories should be moved to normalized tables and paginated endpoints before the record approaches D1's row limit. JSON export is a portable records copy, not an automated backup/restore service. Browser storage and service-worker caches never hold club records. Local QA records and database state are ignored by Git and never deployed.
+
+## Optional automatic email
+
+Configure `RESEND_API_KEY` and `EMAIL_FROM` as server-side environment secrets through Sites. The sender must be verified with Resend. Set the destination club email and enable automatic reports in Settings. Completed usage triggers a plain-text email with a stable idempotency key. Usage is saved before email is attempted; a failed email produces a visible message and can be sent using the manual email draft. The current version has no background email queue or automatic retry. Without sender credentials, downloadable reports and `mailto:` drafts work without an email service. Resend may have its own service costs/limits.
+
+## Development on Windows
+
+Requires Node.js 22.13+ (tested with 24), npm, Git and tar. From this directory:
+
+```powershell
+node C:/Users/Tiago/.codex/plugins/cache/openai-curated-remote/sites/1.1.7/scripts/install-dependencies.mjs
+npm run build
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_rapid_mole_man.sql
+npm run dev -- --port 5173
+```
+
+Apply the local migration once per new local database. Local sign-in uses the starter's simulated ChatGPT sign-in, never production identity. Development and production databases are separate. Do not copy `.wrangler`, `.env*`, or `.sites-runtime` to production.
+
+## Verification
+
+```powershell
+node node_modules/typescript/bin/tsc --noEmit
+node --experimental-strip-types --test tests/accounting.test.ts
+```
+
+`scripts/test-workflows.mjs` exercises the HTTP API against a **fresh disposable local database** with the dev server running. It creates fictitious QA records and a temporary QA password, and refuses to run against an initialized club. Do not run it on a live club database. It covers shared login, privacy, booking conflicts, optimistic concurrency, odometer limits, lift roles, fuel, key handover and settlements. The six accounting tests cover exact splits, no-driver trips, exempt roles, fuel separation, fractional-cent rates and historical pricing. Browser checks cover public/member screens and the mobile booking/report layouts.

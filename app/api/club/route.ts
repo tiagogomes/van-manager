@@ -1,0 +1,64 @@
+import { env } from 'cloudflare:workers';
+import { initialState, charges, report, type State, type Usage, type Person } from '@/lib/model';
+export const dynamic = 'force-dynamic';
+const json=(data:unknown,status=200,headers:Record<string,string>={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...headers}});
+const fail=(message:string):never=>{throw new Error(message)};
+const str=(v:unknown,label:string,max=200)=>typeof v==='string'&&v.trim()&&v.trim().length<=max?v.trim():fail(`Enter ${label} (up to ${max} characters).`);
+const num=(v:unknown,label:string,max=10000000)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max?v:fail(`Invalid ${label}.`);
+const int=(v:unknown,label:string,max=10000000)=>Number.isInteger(num(v,label,max))?v as number:fail(`${label} must be a whole number.`);
+const now=()=>new Date().toISOString();
+function db(){if(!env.DB)throw new Error('Database is not configured.');return env.DB;}
+async function load(){const row=await db().prepare('SELECT version,data FROM club_state WHERE id=1').first<{version:number;data:string}>();return row?{version:row.version,state:JSON.parse(row.data) as State}:{version:0,state:initialState()};}
+async function hash(value:string){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(v=>v.toString(16).padStart(2,'0')).join('');}
+async function derive(password:string,salt:string){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},key,256);return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('');}
+async function passwordHash(password:string){const salt=crypto.randomUUID();return `${salt}:${await derive(password,salt)}`;}
+async function authenticated(req:Request){const token=req.headers.get('cookie')?.match(/(?:^|;\s*)van_session=([^;]+)/)?.[1];return token?!!await db().prepare('SELECT token FROM club_sessions WHERE token=? AND expires>?').bind(await hash(token),Date.now()).first():false;}
+async function session(req:Request){const token=crypto.randomUUID()+crypto.randomUUID();await db().prepare('INSERT INTO club_sessions (token,expires) VALUES (?,?)').bind(await hash(token),Date.now()+7*86400000).run();return `van_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${new URL(req.url).protocol==='https:'?'; Secure':''}`;}
+function people(raw:unknown,type:string):Person[]{if(!Array.isArray(raw)||!raw.length||raw.length>40)fail('Add between 1 and 40 people.');const rows=(raw as any[]).map(p=>({name:str(p.name,'a name',80),role:p.role}));if(rows.some(p=>!['pilot','supporter','driver'].includes(p.role)))fail('Invalid passenger role.');if(new Set(rows.map(p=>p.name.toLowerCase())).size!==rows.length)fail('Each person can only appear once.');const drivers=rows.filter(p=>p.role==='driver').length;if(drivers>1||(type==='lifts'&&drivers!==1))fail(type==='lifts'?'Every lift needs exactly one driver.':'Only one designated driver is allowed.');if(!rows.some(p=>p.role!=='driver'&&(type==='trip'||p.role==='pilot')))fail('Add at least one paying passenger.');return rows;}
+function validateSchedule(s:State,u:Usage){if(!Number.isFinite(Date.parse(u.start))||!Number.isFinite(Date.parse(u.end))||u.start>=u.end)fail('End time must be after start time.');if(s.usages.some(x=>x.id!==u.id&&['booked','active'].includes(x.status)&&x.start<u.end&&u.start<x.end))fail('The van is already booked during this time.');}
+async function save(state:State,version:number){const result=version===0?await db().prepare('INSERT OR IGNORE INTO club_state (id,version,data) VALUES (1,1,?)').bind(JSON.stringify(state)).run():await db().prepare('UPDATE club_state SET version=version+1,data=? WHERE id=1 AND version=?').bind(JSON.stringify(state),version).run();if(!result.meta.changes)fail('Someone updated the van. Refresh and try again.');}
+export async function GET(req:Request){try{const {state,version}=await load();const member=await authenticated(req),active=state.usages.find(u=>u.status==='active');if(!member)return json({member:false,setup:!state.password,club:state.settings.club,status:active?'in use':'available',mode:active?.type,until:active?.end});const {password,owner,...safe}=state;return json({member:true,version,...safe,emailConfigured:!!(env as any).RESEND_API_KEY&&!!(env as any).EMAIL_FROM});}catch{return json({error:'Unable to load the club database.'},503);}}
+export async function POST(req:Request){try{
+ if(req.headers.get('origin')!==new URL(req.url).origin)return json({error:'Request origin not allowed.'},403);
+ if(Number(req.headers.get('content-length')||0)>100000)return json({error:'Request too large.'},413);
+ const raw=await req.text();if(raw.length>100000)return json({error:'Request too large.'},413);const b=JSON.parse(raw),{state:s,version}=await load();
+ if(b.action==='login'){
+  const key=await hash(req.headers.get('cf-connecting-ip')||'shared-local');const attempt=await db().prepare('SELECT count,until FROM login_attempts WHERE key=?').bind(key).first<{count:number;until:number}>();
+  if(attempt&&attempt.until>Date.now()&&attempt.count>=8)return json({error:'Too many attempts. Try again in 15 minutes.'},429);
+  await db().prepare('INSERT INTO login_attempts (key,count,until) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN until<? THEN 1 ELSE count+1 END,until=CASE WHEN until<? THEN excluded.until ELSE until END').bind(key,Date.now()+900000,Date.now(),Date.now()).run();
+  const [salt,expected]=(s.password||'').split(':'),actual=await derive(String(b.password||'').slice(0,200),salt||'unset');if(!expected||actual!==expected)return json({error:'Incorrect club password.'},401);
+  await db().prepare('DELETE FROM login_attempts WHERE key=?').bind(key).run();return json({ok:true},200,{'Set-Cookie':await session(req)});
+ }
+ if(b.action==='setup'){
+  if(s.password)fail('The club has already been set up.');const owner=req.headers.get('oai-authenticated-user-id');if(!owner)return json({error:'Sign in with ChatGPT to set up the club.'},403);
+  if(typeof b.password!=='string'||b.password.length<12||b.password.length>200)fail('Choose a club password with 12–200 characters.');
+  s.password=await passwordHash(b.password);s.owner=owner;s.settings.club=str(b.club,'the club name',80);s.settings.key=str(b.key,'the key location');s.settings.km=int(b.km,'odometer');await save(s,version);return json({ok:true},200,{'Set-Cookie':await session(req)});
+ }
+ if(!await authenticated(req))return json({error:'Unlock member access first.'},401);
+ if(b.action==='logout'){const token=req.headers.get('cookie')?.match(/(?:^|;\s*)van_session=([^;]+)/)?.[1];if(token)await db().prepare('DELETE FROM club_sessions WHERE token=?').bind(await hash(token)).run();return json({ok:true},200,{'Set-Cookie':'van_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'});}
+ if(b.version!==version)return json({error:'The van was updated elsewhere. Refresh and try again.'},409);
+ let completed:Usage|undefined;
+ if(b.action==='settings'){
+  const v=b.settings,oldKm=s.settings.km;s.settings={...s.settings,club:str(v.club,'club name',80),key:str(v.key,'key location'),km:int(v.km,'odometer'),lift:int(v.lift,'lift price',100000),fuel:num(v.fuel,'fuel rate',10000),usage:num(v.usage,'usage rate',10000),email:String(v.email||'').trim(),autoEmail:!!v.autoEmail};
+  if(s.settings.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.settings.email))fail('Enter a valid club email.');if(s.usages.some(u=>u.status==='active')&&s.settings.km!==oldKm)fail('Finish the active usage before changing the odometer.');
+  if(b.password){if(typeof b.password!=='string'||b.password.length<12||b.password.length>200)fail('Choose a password with 12–200 characters.');s.password=await passwordHash(b.password);}
+ }else if(b.action==='book'){
+  if(!['trip','lifts'].includes(b.type))fail('Choose lifts or trip.');const u:Usage={id:crypto.randomUUID(),type:b.type,title:str(b.title,'a destination or flight area',100),organiser:str(b.organiser,'the organiser',80),start:new Date(b.start).toISOString(),end:new Date(b.end).toISOString(),status:'booked',entryKm:null,exitKm:null,people:[],driverFee:0,rates:{lift:s.settings.lift,fuel:s.settings.fuel,usage:s.settings.usage},lifts:[],fuels:[],paid:[],note:String(b.note||'').slice(0,1000)};validateSchedule(s,u);s.usages.push(u);
+ }else{
+  const u=s.usages.find(x=>x.id===b.id);if(!u)fail('Usage not found.');const usage=u!;
+  if(b.action==='cancel'){if(usage.status!=='booked')fail('Only a booking can be cancelled.');usage.status='cancelled';}
+  else if(b.action==='start'){
+   if(usage.status!=='booked')fail('This booking cannot be started.');if(s.usages.some(x=>x.status==='active'))fail('The van is already in use.');const start=new Date().toISOString();if(usage.end<=start)fail('This booking has ended. Create a new request.');validateSchedule(s,{...usage,start});usage.start=start;usage.status='active';usage.startedAt=start;usage.entryKm=int(b.km,'entry odometer');if(usage.entryKm<s.settings.km)fail('Entry odometer cannot be below the last recorded reading.');
+   if(usage.type==='trip'){usage.people=people(b.people,'trip');usage.driverFee=int(b.driverFee,'driver fee',1000000);if(usage.driverFee&&!usage.people.some(p=>p.role==='driver'))fail('A driver fee requires a designated driver.');}
+  }else if(b.action==='lift'){if(usage.status!=='active'||usage.type!=='lifts')fail('Start a local lifts usage first.');usage.lifts.push({id:crypto.randomUUID(),at:now(),people:people(b.people,'lifts')});}
+  else if(b.action==='fuel'){if(usage.status!=='active')fail('Fuel can only be recorded during active usage.');const km=int(b.km,'odometer');if(km<(usage.entryKm||0)||usage.fuels.some(f=>f.km>km))fail('Fuel odometer is below a previous reading.');const cents=int(b.cents,'fuel amount',1000000);if(cents===0)fail('Fuel amount must be greater than zero.');usage.fuels.push({id:crypto.randomUUID(),payer:str(b.payer,'who paid',80),cents,litres:b.litres===null?null:num(b.litres,'litres',500),km,at:now(),reimbursed:false,note:String(b.note||'').slice(0,500)});}
+  else if(b.action==='finish'){if(usage.status!=='active')fail('This usage is not active.');const km=int(b.km,'exit odometer');if(km<(usage.entryKm||0)||usage.fuels.some(f=>f.km>km))fail('Exit odometer cannot be below entry or fuel readings.');if(usage.type==='lifts'&&!usage.lifts.length)fail('Record at least one lift before finishing.');usage.exitKm=km;usage.key=str(b.key||s.settings.key,'key location');usage.note=String(b.note||usage.note).slice(0,1000);usage.finishedAt=now();usage.status='completed';s.settings.km=km;s.settings.key=usage.key;completed=usage;}
+  else if(b.action==='paid'){if(usage.status!=='completed'||!charges(usage).people.some(p=>p.name===b.name))fail('Passenger charge not found.');usage.paid=usage.paid.includes(b.name)?usage.paid.filter(n=>n!==b.name):[...usage.paid,b.name];}
+  else if(b.action==='driverPaid'){if(usage.status!=='completed'||usage.type!=='trip'||!usage.driverFee)fail('There is no driver payout to record.');usage.driverPaid=!usage.driverPaid;}
+  else if(b.action==='reimburse'){const f=usage.fuels.find(f=>f.id===b.fuelId);if(!f)fail('Fuel claim not found.');f!.reimbursed=!f!.reimbursed;}
+  else fail('Unknown action.');
+ }
+ await save(s,version);let message='';
+ if(completed&&s.settings.autoEmail&&s.settings.email){const secret=(env as any).RESEND_API_KEY,from=(env as any).EMAIL_FROM;if(!secret||!from)message='Usage saved. Automatic email needs a configured sender. Use the email draft.';else try{const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${secret}`,'Content-Type':'application/json','Idempotency-Key':completed.id},body:JSON.stringify({from,to:[s.settings.email],subject:`Van report: ${completed.title}`,text:report(completed,s.settings)})});message=r.ok?'Usage saved and email sent.':'Usage saved. Email failed; use the email draft.';}catch{message='Usage saved. Email failed; use the email draft.';}}
+ return json({ok:true,message});
+ }catch(e){return json({error:e instanceof Error?e.message:'Unable to save changes.'},400);}}
