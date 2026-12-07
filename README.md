@@ -21,7 +21,7 @@ Portuguese from Portugal is the default, with a persistent PT/EN selector. Publi
 
 Rates are copied at booking time. Trip fuel and usage components are rounded to cents before splitting; remainder cents are assigned in roster order so charges sum exactly. Ticket-paid lifts are excluded from monetary charge totals. Payment markers record bookkeeping and do not transfer money. Marking a reimbursement paid records settlement outside the van cash ledger. Trip passenger payment markers also remain separate from lift cash receipts.
 
-Existing paid records remain settled without inventing cash receipts. On first using the cash ledger, count the money already physically in the van. Every associate using the shared password has the same management permissions. Sessions expire after seven days; changing the password currently leaves existing sessions valid until expiry or logout.
+Existing paid records remain settled without inventing cash receipts. On first using the cash ledger, count the money already physically in the van. Associates use the existing shared password for bookings and operational records. Club settings and password management require the separate committee profile and password. Sessions expire after seven days; changing a profile password revokes its existing sessions.
 
 ## Hosting and data
 
@@ -29,9 +29,9 @@ The production app runs on Sites using a Cloudflare Worker and a shared D1 datab
 
 GitHub stores the source and runs validation on pushes and pull requests. **A GitHub push does not automatically deploy the Site.** Publish application changes through the Sites build/source/deployment workflow, preserving the existing Site ID and database binding. The owner manages the Site audience through Sites; public hosting allows status checks and shared-password access without a ChatGPT account.
 
-Initial club setup must be completed while the Site is owner-private. The deployed club has already been initialized; share its existing club password only with associates. For a new installation, keep it private, complete setup, confirm rates/odometer/key location and then enable public access.
+Initial club setup must be completed while the Site is owner-private. The deployed club has already been initialized; share its existing club password only with associates. For initial committee setup, sign in with ChatGPT using the account that originally configured the club, then choose **Create committee access** and set a different password (12–200 characters). Share that password only with committee members. Subsequently choose **Club committee** in the login profile selector. For a new installation, keep it private, complete setup, confirm rates/odometer/key location and then enable public access.
 
-Anonymous API responses contain only club name, availability, active mode and expected return. All club records require a server-validated session. Passwords use salted PBKDF2-SHA256; cookies are HttpOnly, SameSite=Strict and Secure over HTTPS. Requests changing data require a matching origin and current state version. The service worker stores only the language preference, never club records. Operational use requires an internet connection.
+Anonymous API responses contain club name, availability, active mode, expected return and setup capability flags. Only the original signed-in club owner receives the committee bootstrap capability. All club records require a server-validated session. Passwords use salted PBKDF2-SHA256; cookies are HttpOnly, SameSite=Strict and Secure over HTTPS. Requests changing data require a matching origin and current state version. The service worker stores only the language preference, never club records. Operational use requires an internet connection.
 
 The database stores a versioned club record suited to a small club. Before very large histories approach D1's row limit, move histories and ledger entries to normalized, paginated tables. JSON exports provide a portable records copy; automated backup/restore is not currently configured. Forgotten-password recovery requires maintenance by the Site owner.
 

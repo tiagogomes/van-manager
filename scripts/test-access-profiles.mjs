@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+const base=process.env.TEST_BASE_URL||'http://localhost:5173';
+if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Use a disposable local preview only.');
+const associatePassword='Temporary-QA-password-2026',committeePassword='Temporary-Committee-QA-2026';
+async function get(cookie=''){const r=await fetch(base+'/api/club',{headers:{Cookie:cookie}});assert.equal(r.status,200);return r.json();}
+async function post(body,cookie='',status=200){const r=await fetch(base+'/api/club',{method:'POST',headers:{Origin:base,Cookie:cookie,'Content-Type':'application/json','X-Van-Language':'en'},body:JSON.stringify(body)});const d=await r.json();assert.equal(r.status,status,JSON.stringify(d));return {data:d,cookie:r.headers.get('set-cookie')?.split(';')[0]};}
+assert.equal((await get()).setup,true,'Start with a fresh local database.');
+const signin=await fetch(base+'/signin-with-chatgpt?return_to=/',{redirect:'manual'}),owner=signin.headers.get('set-cookie').split(';')[0];
+const setup=await post({action:'setup',club:'QA Flight Club',key:'QA cabinet',km:1000,password:associatePassword},owner);
+const associate=setup.cookie;
+assert.equal((await get(associate)).role,'associate');
+assert.equal((await get()).canSetCommitteePassword,false);
+assert.equal((await get(owner)).canSetCommitteePassword,true);
+const initial=await get(associate);
+await post({action:'settings',version:initial.version,settings:initial.settings},associate,403);
+await post({action:'setupCommittee',password:committeePassword},associate,403);
+await post({action:'setupCommittee',password:associatePassword},owner,400);
+await post({action:'login',profile:'committee',password:associatePassword},'',401);
+const created=await post({action:'setupCommittee',password:committeePassword},owner);
+let committee=created.cookie,state=await get(committee);
+assert.equal(state.role,'committee');
+assert.equal(state.canSetCommitteePassword,false);
+for(const cookie of ['',owner,associate,committee]){const data=await get(cookie);for(const field of ['password','committeePassword','owner'])assert.equal(data[field],undefined);}
+await post({action:'setupCommittee',password:'Attempted-takeover-password'},owner,403);
+await post({action:'login',profile:'associate',password:committeePassword},'',401);
+await post({action:'settings',version:state.version,settings:{...state.settings,club:'Committee changed this'}},committee);
+state=await get(associate);assert.equal(state.settings.club,'Committee changed this');
+assert.equal(state.role,'associate');
+const today=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Lisbon'});
+await post({action:'book',version:state.version,type:'lifts',title:'Associate booking',organiser:'Ana',start:today,end:today},associate);
+state=await get(committee);
+await post({action:'settings',version:state.version,settings:state.settings,password:committeePassword},committee,400);
+await post({action:'settings',version:state.version,settings:state.settings,committeePassword:associatePassword},committee,400);
+const newAssociate='New-associate-password-2026';
+await post({action:'settings',version:state.version,settings:state.settings,password:newAssociate},committee);
+assert.equal((await get(associate)).member,false,'Associate rotation revokes old sessions.');
+assert.equal((await get(committee)).role,'committee');
+await post({action:'login',password:associatePassword},'',401);
+const newLogin=await post({action:'login',password:newAssociate});assert.equal((await get(newLogin.cookie)).role,'associate');
+state=await get(committee);const newCommittee='New-committee-password-2026';
+await post({action:'settings',version:state.version,settings:state.settings,committeePassword:newCommittee},committee);
+assert.equal((await get(committee)).member,false,'Committee rotation revokes old committee sessions.');
+assert.equal((await get(newLogin.cookie)).role,'associate');
+await post({action:'login',profile:'committee',password:committeePassword},'',401);
+committee=(await post({action:'login',profile:'committee',password:newCommittee})).cookie;
+assert.equal((await get(committee)).role,'committee');
+await post({action:'logout'},committee);assert.equal((await get(committee)).member,false);
+console.log('PASS: owner-only bootstrap, distinct passwords, server settings authorization, operational associate access, private hashes, password rotation and logout.');

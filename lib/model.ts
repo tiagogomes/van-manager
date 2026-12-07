@@ -6,7 +6,7 @@ export type Fuel = { id: string; payer: string; cents: number; vanCashCents?:num
 export type CashMovement = {id:string;at:string;cents:number;kind:'lift-payment'|'lift-correction'|'fuel'|'adjustment';usageId?:string;liftId?:string;fuelId?:string;person?:string;note?:string};
 export type Usage = { id: string; type: 'lifts' | 'trip'; title: string; organiser: string; start: string; end: string; status: 'booked' | 'active' | 'completed' | 'cancelled'; entryKm: number | null; exitKm: number | null; startedAt?: string; finishedAt?: string; key?: string; people: Person[]; driverFee: number; driverPaid?: boolean; rates: { lift: number; fuel: number; usage: number }; lifts: Lift[]; fuels: Fuel[]; paid: string[]; note: string };
 export type Settings = { club: string; currency: 'EUR'; lift: number; fuel: number; usage: number; key: string; km: number; email: string; autoEmail: boolean };
-export type State = { settings: Settings; usages: Usage[]; cashMovements?:CashMovement[]; password?: string; owner?: string };
+export type State = { settings: Settings; usages: Usage[]; cashMovements?:CashMovement[]; password?: string; committeePassword?: string; owner?: string };
 export const initialState = (): State => ({ settings: { club: 'Aboua Aboua Parapente', currency: 'EUR', lift: 500, fuel: 18, usage: 12, key: 'Definir a localização da chave', km: 0, email: '', autoEmail: false }, usages: [] });
 export function charges(u: Usage) {
  const amounts = new Map<string, number>();

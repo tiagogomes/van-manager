@@ -15,12 +15,17 @@ async function load(){const row=await db().prepare('SELECT version,data FROM clu
 async function hash(value:string){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(v=>v.toString(16).padStart(2,'0')).join('');}
 async function derive(password:string,salt:string){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},key,256);return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('');}
 async function passwordHash(password:string){const salt=crypto.randomUUID();return `${salt}:${await derive(password,salt)}`;}
-async function authenticated(req:Request){const token=req.headers.get('cookie')?.match(/(?:^|;\s*)van_session=([^;]+)/)?.[1];return token?!!await db().prepare('SELECT token FROM club_sessions WHERE token=? AND expires>?').bind(await hash(token),Date.now()).first():false;}
-async function session(req:Request){const token=crypto.randomUUID()+crypto.randomUUID();await db().prepare('INSERT INTO club_sessions (token,expires) VALUES (?,?)').bind(await hash(token),Date.now()+7*86400000).run();return `van_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${new URL(req.url).protocol==='https:'?'; Secure':''}`;}
+// Existing unprefixed session hashes retain associate access. Only the server can
+// create the committee-prefixed record; the browser receives an opaque token.
+async function authenticated(req:Request):Promise<'associate'|'committee'|null>{const token=req.headers.get('cookie')?.match(/(?:^|;\s*)van_session=([^;]+)/)?.[1];if(!token)return null;const digest=await hash(token);const row=await db().prepare('SELECT token FROM club_sessions WHERE token IN (?,?) AND expires>?').bind(digest,'committee:'+digest,Date.now()).first<{token:string}>();return row?row.token.startsWith('committee:')?'committee':'associate':null;}
+async function session(req:Request,role:'associate'|'committee'='associate'){const token=crypto.randomUUID()+crypto.randomUUID();await db().prepare('INSERT INTO club_sessions (token,expires) VALUES (?,?)').bind((role==='committee'?'committee:':'')+await hash(token),Date.now()+7*86400000).run();return `van_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${new URL(req.url).protocol==='https:'?'; Secure':''}`;}
+const isOwner=(req:Request,s:State)=>!!s.owner&&req.headers.get('oai-authenticated-user-id')===s.owner;
+async function verifyPassword(value:string,stored?:string){const [salt,expected]=(stored||'').split(':');const actual=await derive(value,salt||'unset');return !!expected&&actual===expected;}
+function validPassword(value:unknown):asserts value is string{if(typeof value!=='string'||value.length<12||value.length>200)fail('Choose a password with 12–200 characters.');}
 function people(raw:unknown,type:string):Person[]{if(!Array.isArray(raw)||!raw.length||raw.length>40)fail('Add between 1 and 40 people.');const rows=(raw as any[]).map(p=>({name:str(p.name,'a name',80),role:p.role}));if(rows.some(p=>!['pilot','supporter','driver'].includes(p.role)))fail('Invalid passenger role.');if(new Set(rows.map(p=>p.name.toLowerCase())).size!==rows.length)fail('Each person can only appear once.');const drivers=rows.filter(p=>p.role==='driver').length;if(drivers>1||(type==='lifts'&&drivers!==1))fail(type==='lifts'?'Every lift needs exactly one driver.':'Only one designated driver is allowed.');if(!rows.some(p=>p.role!=='driver'&&(type==='trip'||p.role==='pilot')))fail('Add at least one paying passenger.');return rows;}
 function validateSchedule(s:State,u:Usage){validateBooking({...u,...bookingRange(u)},s.usages);}
 async function save(state:State,version:number){const result=version===0?await db().prepare('INSERT OR IGNORE INTO club_state (id,version,data) VALUES (1,1,?)').bind(JSON.stringify(state)).run():await db().prepare('UPDATE club_state SET version=version+1,data=? WHERE id=1 AND version=?').bind(JSON.stringify(state),version).run();if(!result.meta.changes)fail('Someone updated the van. Refresh and try again.');}
-export async function GET(req:Request){const json=(data:unknown,status=200,headers:Record<string,string>={})=>responseJson(req,data,status,headers);try{const {state,version}=await load();const member=await authenticated(req),active=state.usages.find(u=>u.status==='active');if(!member)return json({member:false,setup:!state.password,club:state.settings.club,status:active?'in use':'available',mode:active?.type,until:active?bookingRange(active).end:undefined});const {password,owner,...safe}=state;return json({member:true,version,...safe,emailConfigured:!!(env as any).RESEND_API_KEY&&!!(env as any).EMAIL_FROM});}catch{return json({error:'Unable to load the club database.'},503);}}
+export async function GET(req:Request){const json=(data:unknown,status=200,headers:Record<string,string>={})=>responseJson(req,data,status,headers);try{const {state,version}=await load();const role=await authenticated(req),active=state.usages.find(u=>u.status==='active');const access={canSetCommitteePassword:!!state.password&&!state.committeePassword&&isOwner(req,state)};if(!role)return json({member:false,...access,setup:!state.password,club:state.settings.club,status:active?'in use':'available',mode:active?.type,until:active?bookingRange(active).end:undefined});const {password,committeePassword,owner,...safe}=state;return json({member:true,role,...access,version,...safe,emailConfigured:!!(env as any).RESEND_API_KEY&&!!(env as any).EMAIL_FROM});}catch{return json({error:'Unable to load the club database.'},503);}}
 export async function POST(req:Request){const json=(data:unknown,status=200,headers:Record<string,string>={})=>responseJson(req,data,status,headers);try{
  if(req.headers.get('origin')!==new URL(req.url).origin)return json({error:'Request origin not allowed.'},403);
  if(Number(req.headers.get('content-length')||0)>100000)return json({error:'Request too large.'},413);
@@ -29,22 +34,35 @@ export async function POST(req:Request){const json=(data:unknown,status=200,head
   const key=await hash(req.headers.get('cf-connecting-ip')||'shared-local');const attempt=await db().prepare('SELECT count,until FROM login_attempts WHERE key=?').bind(key).first<{count:number;until:number}>();
   if(attempt&&attempt.until>Date.now()&&attempt.count>=8)return json({error:'Too many attempts. Try again in 15 minutes.'},429);
   await db().prepare('INSERT INTO login_attempts (key,count,until) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN until<? THEN 1 ELSE count+1 END,until=CASE WHEN until<? THEN excluded.until ELSE until END').bind(key,Date.now()+900000,Date.now(),Date.now()).run();
-  const [salt,expected]=(s.password||'').split(':'),actual=await derive(String(b.password||'').slice(0,200),salt||'unset');if(!expected||actual!==expected)return json({error:'Incorrect club password.'},401);
-  await db().prepare('DELETE FROM login_attempts WHERE key=?').bind(key).run();return json({ok:true},200,{'Set-Cookie':await session(req)});
+  const role=b.profile==='committee'?'committee':'associate';if(!await verifyPassword(String(b.password||'').slice(0,200),role==='committee'?s.committeePassword:s.password))return json({error:'Incorrect club password.'},401);
+  await db().prepare('DELETE FROM login_attempts WHERE key=?').bind(key).run();return json({ok:true},200,{'Set-Cookie':await session(req,role)});
  }
  if(b.action==='setup'){
   if(s.password)fail('The club has already been set up.');const owner=req.headers.get('oai-authenticated-user-id');if(!owner)return json({error:'Sign in with ChatGPT to set up the club.'},403);
   if(typeof b.password!=='string'||b.password.length<12||b.password.length>200)fail('Choose a club password with 12–200 characters.');
   s.password=await passwordHash(b.password);s.owner=owner;s.settings.club=str(b.club,'the club name',80);s.settings.key=str(b.key,'the key location');s.settings.km=int(b.km,'odometer');await save(s,version);return json({ok:true},200,{'Set-Cookie':await session(req)});
  }
- if(!await authenticated(req))return json({error:'Unlock member access first.'},401);
- if(b.action==='logout'){const token=req.headers.get('cookie')?.match(/(?:^|;\s*)van_session=([^;]+)/)?.[1];if(token)await db().prepare('DELETE FROM club_sessions WHERE token=?').bind(await hash(token)).run();return json({ok:true},200,{'Set-Cookie':'van_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'});}
+ if(b.action==='setupCommittee'){
+  if(!s.password||s.committeePassword||!isOwner(req,s))return json({error:'Only the original club owner can create committee access.'},403);
+  validPassword(b.password);if(await verifyPassword(b.password,s.password))fail('Use different passwords for associates and the committee.');s.committeePassword=await passwordHash(b.password);await save(s,version);return json({ok:true},200,{'Set-Cookie':await session(req,'committee')});
+ }
+ // Temporary, secret-authorized maintenance action, removed after the requested cleanup.
+ if(b.action==='maintenanceClear'){
+  const secret=(env as any).VAN_MAINTENANCE_TOKEN;if(!secret||req.headers.get('authorization')!==`Bearer ${secret}`)return json({error:'Forbidden.'},403);
+  if(b.version!==version)return json({error:'State changed. Retry with the current version.'},409);
+  const removed={usages:s.usages.length,cashMovements:s.cashMovements?.length||0};s.usages=[];s.cashMovements=[];await save(s,version);await db().prepare('DELETE FROM club_sessions').run();await db().prepare('DELETE FROM login_attempts').run();return json({ok:true,removed,remainingUsages:0,remainingCashMovements:0});
+ }
+ const role=await authenticated(req);if(!role)return json({error:'Unlock member access first.'},401);
+ if(b.action==='logout'){const token=req.headers.get('cookie')?.match(/(?:^|;\s*)van_session=([^;]+)/)?.[1];if(token){const digest=await hash(token);await db().prepare('DELETE FROM club_sessions WHERE token IN (?,?)').bind(digest,'committee:'+digest).run();}return json({ok:true},200,{'Set-Cookie':'van_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'});}
+ if(b.action==='settings'&&role!=='committee')return json({error:'Only the committee can change club settings.'},403);
  if(b.version!==version)return json({error:'The van was updated elsewhere. Refresh and try again.'},409);
  let completed:Usage|undefined;
  if(b.action==='settings'){
   const v=b.settings,oldKm=s.settings.km;s.settings={...s.settings,club:str(v.club,'club name',80),key:str(v.key,'key location'),km:int(v.km,'odometer'),lift:int(v.lift,'lift price',100000),fuel:num(v.fuel,'fuel rate',10000),usage:num(v.usage,'usage rate',10000),email:String(v.email||'').trim(),autoEmail:!!v.autoEmail};
   if(s.settings.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.settings.email))fail('Enter a valid club email.');if(s.usages.some(u=>u.status==='active')&&s.settings.km!==oldKm)fail('Finish the active usage before changing the odometer.');
-  if(b.password){if(typeof b.password!=='string'||b.password.length<12||b.password.length>200)fail('Choose a password with 12–200 characters.');s.password=await passwordHash(b.password);}
+  if(b.password)validPassword(b.password);if(b.committeePassword)validPassword(b.committeePassword);
+  if(b.password&&b.committeePassword?b.password===b.committeePassword:b.password?await verifyPassword(b.password,s.committeePassword):b.committeePassword?await verifyPassword(b.committeePassword,s.password):false)fail('Use different passwords for associates and the committee.');
+  if(b.password)s.password=await passwordHash(b.password);if(b.committeePassword)s.committeePassword=await passwordHash(b.committeePassword);
  }else if(b.action==='cashCount'){
  const balance=int(b.balance,'counted cash',1000000),note=str(b.note,'a reason for the cash adjustment',300),delta=balance-cashBalance(s);if(delta)(s.cashMovements??=[]).push({id:crypto.randomUUID(),at:now(),cents:delta,kind:'adjustment',note});
  }else if(b.action==='book'){
@@ -71,7 +89,7 @@ export async function POST(req:Request){const json=(data:unknown,status=200,head
   else if(b.action==='reimburse'){const f=usage.fuels.find(f=>f.id===b.fuelId);if(!f)fail('Fuel claim not found.');if(reimbursementDue(f!)===0)fail('Fuel paid entirely with van cash does not need reimbursement.');f!.reimbursed=!f!.reimbursed;}
   else fail('Unknown action.');
  }
- await save(s,version);let message='';
+ await save(s,version);if(b.action==='settings'){if(b.password)await db().prepare("DELETE FROM club_sessions WHERE token NOT LIKE 'committee:%'").run();if(b.committeePassword)await db().prepare("DELETE FROM club_sessions WHERE token LIKE 'committee:%'").run();}let message='';
  if(completed&&s.settings.autoEmail&&s.settings.email){const secret=(env as any).RESEND_API_KEY,from=(env as any).EMAIL_FROM;if(!secret||!from)message='Usage saved. Automatic email needs a configured sender. Use the email draft.';else try{const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${secret}`,'Content-Type':'application/json','Idempotency-Key':completed.id},body:JSON.stringify({from,to:[s.settings.email],subject:translate('Van report: {title}',requestLanguage(req),{title:completed.title}),text:report(completed,s.settings,requestLanguage(req))})});message=r.ok?'Usage saved and email sent.':'Usage saved. Email failed; use the email draft.';}catch{message='Usage saved. Email failed; use the email draft.';}}
  return json({ok:true,message});
  }catch(e){return json({error:e instanceof Error?e.message:'Unable to save changes.'},400);}}
