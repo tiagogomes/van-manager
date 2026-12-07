@@ -46,12 +46,6 @@ export async function POST(req:Request){const json=(data:unknown,status=200,head
   if(!s.password||s.committeePassword||!isOwner(req,s))return json({error:'Only the original club owner can create committee access.'},403);
   validPassword(b.password);if(await verifyPassword(b.password,s.password))fail('Use different passwords for associates and the committee.');s.committeePassword=await passwordHash(b.password);await save(s,version);return json({ok:true},200,{'Set-Cookie':await session(req,'committee')});
  }
- // Temporary, secret-authorized maintenance action, removed after the requested cleanup.
- if(b.action==='maintenanceClear'){
-  const secret=(env as any).VAN_MAINTENANCE_TOKEN;if(!secret||req.headers.get('authorization')!==`Bearer ${secret}`)return json({error:'Forbidden.'},403);
-  if(b.version!==version)return json({error:'State changed. Retry with the current version.'},409);
-  const removed={usages:s.usages.length,cashMovements:s.cashMovements?.length||0};s.usages=[];s.cashMovements=[];await save(s,version);await db().prepare('DELETE FROM club_sessions').run();await db().prepare('DELETE FROM login_attempts').run();return json({ok:true,removed,remainingUsages:0,remainingCashMovements:0});
- }
  const role=await authenticated(req);if(!role)return json({error:'Unlock member access first.'},401);
  if(b.action==='logout'){const token=req.headers.get('cookie')?.match(/(?:^|;\s*)van_session=([^;]+)/)?.[1];if(token){const digest=await hash(token);await db().prepare('DELETE FROM club_sessions WHERE token IN (?,?)').bind(digest,'committee:'+digest).run();}return json({ok:true},200,{'Set-Cookie':'van_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'});}
  if(b.action==='settings'&&role!=='committee')return json({error:'Only the committee can change club settings.'},403);
