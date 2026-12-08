@@ -3,7 +3,7 @@ import portuguese from './translations.json' with { type: 'json' };
 export type Language = 'pt-PT' | 'en';
 const dictionary: Record<string, string> = portuguese;
 const validationLabels: Record<string,string> = {
- 'van cash':'caixa da carrinha','counted cash':'dinheiro contado','a reason for the cash adjustment':'o motivo do acerto de caixa','the lift':'a subida','a name':'o nome', 'the club name':'o nome do clube', 'club name':'o nome do clube',
+ 'the starting place':'o ponto de partida','van cash':'caixa da carrinha','counted cash':'dinheiro contado','a reason for the cash adjustment':'o motivo do acerto de caixa','the lift':'a subida','a name':'o nome', 'the club name':'o nome do clube', 'club name':'o nome do clube',
  'the key location':'a localização da chave', 'key location':'a localização da chave',
  'odometer':'conta-quilómetros', 'lift price':'preço da subida', 'fuel rate':'tarifa de combustível',
  'usage rate':'tarifa de utilização', 'a destination or flight area':'o destino ou a zona de voo',

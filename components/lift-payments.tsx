@@ -3,9 +3,9 @@ import {useLanguage} from '@/lib/language';
 import {liftPayment} from '@/lib/cash';
 import type {Usage,Lift} from '@/lib/model';
 
-export function LiftPayments({usage,lift,index,busy,money,date,onPayment}:{usage:Usage;lift:Lift;index:number;busy:boolean;money:(n:number)=>string;date:(v:string)=>string;onPayment:(name:string,method:string)=>void}) {
+export function LiftPayments({usage,lift,index,busy,money,date,onPayment,onEdit}:{usage:Usage;lift:Lift;index:number;busy:boolean;money:(n:number)=>string;date:(v:string)=>string;onPayment:(name:string,method:string)=>void;onEdit:()=>void}) {
  const {t}=useLanguage();
- return <section className="lift-payment-card"><div className="lift-payment-heading"><h3>{t('Lift')} {index+1}</h3><small>{date(lift.at)}</small></div>
+ return <section className="lift-payment-card"><div className="lift-payment-heading"><h3>{t('Lift')} {index+1}</h3><small>{date(lift.at)}</small><button className="btn secondary small" disabled={busy} aria-label={t('Edit passengers on lift {n}',{n:index+1})} onClick={onEdit}>{t('Edit passengers')}</button></div>{!lift.people.some(p=>p.role==='driver')&&<div className="info-banner lift-retrieval"><span>{t("No designated driver. The pilots must arrange to retrieve the van from the top.")}</span></div>}
  {lift.people.map(person=>{
   const payment=liftPayment(usage,lift,person.name);
   return <div className="lift-payment-row" key={person.name}><div className="lift-person"><strong>{person.name}</strong><small>{t(person.role)}</small></div>

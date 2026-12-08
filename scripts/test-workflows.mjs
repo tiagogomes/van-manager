@@ -26,7 +26,7 @@ await post({action:'book',version:stale,type:'lifts',title:'Stale update',organi
 await post({action:'book',type:'lifts',title:'QA local lifts',organiser:'Ana',start,end});
 state=await read();const lift=state.usages.at(-1);
 await post({action:'start',id:lift.id,km:1100});
-await post({action:'lift',id:lift.id,people:[{name:'Ana',role:'pilot'}]},400);
+await post({action:'lift',id:lift.id,people:[{name:'Ana',role:'pilot'},{name:'Bruno',role:'driver'},{name:'Carla',role:'driver'}]},400);
 await post({action:'lift',id:lift.id,people:[{name:'Ana',role:'pilot'},{name:'Bruno',role:'driver'},{name:'Carla',role:'supporter'}]});
 await post({action:'finish',id:lift.id,km:1110,key:''});
 state=await read();assert.equal(state.settings.key,'QA cabinet');assert.equal(state.usages.at(-1).lifts.length,1);

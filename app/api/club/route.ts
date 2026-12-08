@@ -2,8 +2,9 @@ import {cashBalance,setLiftPayment,spendVanCash,reimbursementDue} from '@/lib/ca
 import {bookingDay,bookingRange,validateBooking,isBookingDay} from '@/lib/bookings';
 import {translate,requestLanguage} from '@/lib/i18n';
 import {passengerNames} from '@/lib/passengers';
+import {updateLiftPeople} from '@/lib/lifts';
 import { env } from 'cloudflare:workers';
-import { initialState, charges, report, type State, type Usage, type Person, type Fuel } from '@/lib/model';
+import { initialState, charges, extraTripCharges, report, type State, type Usage, type Person, type Fuel } from '@/lib/model';
 export const dynamic = 'force-dynamic';
 const responseJson=(req:Request,data:unknown,status=200,headers:Record<string,string>={})=>{ const body=data as Record<string,unknown>; for(const key of ['error','message']) if(typeof body[key]==='string') body[key]=translate(body[key] as string,requestLanguage(req)); return Response.json(body,{status,headers:{'Cache-Control':'no-store',...headers}});};
 const fail=(message:string):never=>{throw new Error(message)};
@@ -23,7 +24,7 @@ async function session(req:Request,role:'associate'|'committee'='associate'){con
 const isOwner=(req:Request,s:State)=>!!s.owner&&req.headers.get('oai-authenticated-user-id')===s.owner;
 async function verifyPassword(value:string,stored?:string){const [salt,expected]=(stored||'').split(':');const actual=await derive(value,salt||'unset');return !!expected&&actual===expected;}
 function validPassword(value:unknown):asserts value is string{if(typeof value!=='string'||value.length<12||value.length>200)fail('Choose a password with 12–200 characters.');}
-function people(raw:unknown,type:string):Person[]{if(!Array.isArray(raw)||!raw.length||raw.length>40)fail('Add between 1 and 40 people.');const rows=(raw as any[]).map(p=>({name:str(p.name,'a name',80),role:p.role}));if(rows.some(p=>!['pilot','supporter','driver'].includes(p.role)))fail('Invalid passenger role.');if(new Set(rows.map(p=>p.name.toLowerCase())).size!==rows.length)fail('Each person can only appear once.');const drivers=rows.filter(p=>p.role==='driver').length;if(drivers>1||(type==='lifts'&&drivers!==1))fail(type==='lifts'?'Every lift needs exactly one driver.':'Only one designated driver is allowed.');if(!rows.some(p=>p.role!=='driver'&&(type==='trip'||p.role==='pilot')))fail('Add at least one paying passenger.');return rows;}
+function people(raw:unknown,type:string):Person[]{if(!Array.isArray(raw)||!raw.length||raw.length>40)fail('Add between 1 and 40 people.');const rows=(raw as any[]).map(p=>({name:str(p.name,'a name',80),role:p.role}));if(rows.some(p=>!['pilot','supporter','driver'].includes(p.role)))fail('Invalid passenger role.');if(new Set(rows.map(p=>p.name.toLowerCase())).size!==rows.length)fail('Each person can only appear once.');const drivers=rows.filter(p=>p.role==='driver').length;if(drivers>1)fail('Only one designated driver is allowed.');if(!rows.some(p=>p.role!=='driver'&&(type==='trip'||p.role==='pilot')))fail('Add at least one paying passenger.');return rows;}
 function validateSchedule(s:State,u:Usage){validateBooking({...u,...bookingRange(u)},s.usages);}
 async function save(state:State,version:number){const result=version===0?await db().prepare('INSERT OR IGNORE INTO club_state (id,version,data) VALUES (1,1,?)').bind(JSON.stringify(state)).run():await db().prepare('UPDATE club_state SET version=version+1,data=? WHERE id=1 AND version=?').bind(JSON.stringify(state),version).run();if(!result.meta.changes)fail('Someone updated the van. Refresh and try again.');}
 export async function GET(req:Request){const json=(data:unknown,status=200,headers:Record<string,string>={})=>responseJson(req,data,status,headers);try{const {state,version}=await load();const role=await authenticated(req),active=state.usages.find(u=>u.status==='active');const access={canSetCommitteePassword:!!state.password&&!state.committeePassword&&isOwner(req,state)};if(!role)return json({member:false,...access,setup:!state.password,club:state.settings.club,status:active?'in use':'available',mode:active?.type,until:active?bookingRange(active).end:undefined});const {password,committeePassword,owner,...safe}=state;return json({member:true,role,...access,version,...safe,emailConfigured:!!(env as any).RESEND_API_KEY&&!!(env as any).EMAIL_FROM});}catch{return json({error:'Unable to load the club database.'},503);}}
@@ -71,17 +72,36 @@ export async function POST(req:Request){const json=(data:unknown,status=200,head
   else if(b.action==='start'){
    if(usage.status!=='booked')fail('This booking cannot be started.');if(s.usages.some(x=>x.status==='active'))fail('The van is already in use.');const startedAt=now(),today=bookingDay(startedAt),range=bookingRange(usage);if(range.end<today)fail('This booking has ended. Create a new request.');if(today<range.start)fail('This reservation cannot start before its first day.');validateSchedule(s,usage);usage.status='active';usage.startedAt=startedAt;usage.entryKm=int(b.km,'entry odometer');if(usage.entryKm<s.settings.km)fail('Entry odometer cannot be below the last recorded reading.');
    if(usage.type==='trip'){usage.people=people(b.people,'trip');usage.driverFee=int(b.driverFee,'driver fee',1000000);if(usage.driverFee&&!usage.people.some(p=>p.role==='driver'))fail('A driver fee requires a designated driver.');}
-  }else if(b.action==='lift'){if(usage.status!=='active'||usage.type!=='lifts')fail('Start a local lifts usage first.');usage.lifts.push({id:crypto.randomUUID(),at:now(),people:people(b.people,'lifts')});}
+   if(b.extraTrip){
+    if(usage.type!=='lifts')fail('An extra return trip is only available for local lifts.');
+    const x=b.extraTrip,group=people(x.people,'trip'),driverFee=int(x.driverFee,'driver fee',1000000);
+    if(driverFee&&!group.some(p=>p.role==='driver'))fail('A driver fee requires a designated driver.');
+    usage.extraTrip={origin:str(x.origin,'the starting place',100),people:group,driverFee,arrivalKm:null,returnKm:null,paid:[]};
+   }
+  }else if(b.action==='extraTripArrival'||b.action==='extraTripReturn'){
+   const x=usage.extraTrip;
+   if(usage.type!=='lifts'||usage.status!=='active'||!x)fail('Start a lifts day with an extra return trip first.');
+   const km=int(b.km,'odometer'),minimum=Math.max(usage.entryKm||0,x!.arrivalKm||0,...usage.fuels.map(f=>f.km));
+   if(km<minimum)fail('The odometer cannot be below a previous reading.');
+   if(b.action==='extraTripArrival'){if(x!.arrivalKm!==null)fail('Arrival at the flying site is already recorded.');x!.arrivalKm=km;}
+   else {if(x!.arrivalKm===null||x!.returnKm!==null)fail('Record arrival before starting the return trip.');x!.returnKm=km;}
+  }else if(b.action==='lift'){if(usage.status!=='active'||usage.type!=='lifts')fail('Start a local lifts usage first.');if(usage.extraTrip&&(usage.extraTrip.arrivalKm===null||usage.extraTrip.returnKm!==null))fail('Record lifts after arriving at the flying site and before starting the return trip.');usage.lifts.push({id:crypto.randomUUID(),at:now(),people:people(b.people,'lifts')});}
   else if(b.action==='liftPayment'){setLiftPayment(s,usage,str(b.liftId,'the lift'),str(b.name,'a name',80),b.method,String(b.reference||'').slice(0,200));}
+  else if(b.action==='editLift'){updateLiftPeople(usage,str(b.liftId,'the lift'),people(b.people,'lifts'));}
   else if(b.action==='fuel'){
    if(usage.status!=='active')fail('Fuel can only be recorded during active usage.');
-   const km=int(b.km,'odometer');if(km<(usage.entryKm||0)||usage.fuels.some(f=>f.km>km))fail('Fuel odometer is below a previous reading.');
+   const km=int(b.km,'odometer');if(km<Math.max(usage.entryKm||0,usage.extraTrip?.arrivalKm||0,usage.extraTrip?.returnKm||0)||usage.fuels.some(f=>f.km>km))fail('Fuel odometer is below a previous reading.');
    const cents=int(b.cents,'fuel amount',1000000);if(cents===0)fail('Fuel amount must be greater than zero.');
    const vanCashCents=int(b.vanCashCents??0,'van cash',1000000);
    const fuel:Fuel={id:crypto.randomUUID(),payer:vanCashCents===cents?'Van cash':str(b.payer,'who paid',80),cents,vanCashCents,litres:b.litres===null?null:num(b.litres,'litres',500),km,at:now(),reimbursed:false,note:String(b.note||'').slice(0,500)};
    spendVanCash(s,usage,fuel);usage.fuels.push(fuel);
   }
-  else if(b.action==='finish'){if(usage.status!=='active')fail('This usage is not active.');const km=int(b.km,'exit odometer');if(km<(usage.entryKm||0)||usage.fuels.some(f=>f.km>km))fail('Exit odometer cannot be below entry or fuel readings.');if(usage.type==='lifts'&&!usage.lifts.length)fail('Record at least one lift before finishing.');usage.exitKm=km;usage.key=str(b.key||s.settings.key,'key location');usage.note=String(b.note||usage.note).slice(0,1000);usage.finishedAt=now();usage.status='completed';s.settings.km=km;s.settings.key=usage.key;completed=usage;}
+  else if(b.action==='finish'){if(usage.status!=='active')fail('This usage is not active.');if(usage.extraTrip&&(usage.extraTrip.arrivalKm===null||usage.extraTrip.returnKm===null))fail('Record arrival and departure at the flying site before finishing.');const km=int(b.km,'exit odometer');if(km<Math.max(usage.entryKm||0,usage.extraTrip?.returnKm||0)||usage.fuels.some(f=>f.km>km))fail('Exit odometer cannot be below entry or fuel readings.');if(usage.type==='lifts'&&!usage.extraTrip&&!usage.lifts.length)fail('Record at least one lift before finishing.');usage.exitKm=km;usage.key=str(b.key||s.settings.key,'key location');usage.note=String(b.note||usage.note).slice(0,1000);usage.finishedAt=now();usage.status='completed';s.settings.km=km;s.settings.key=usage.key;completed=usage;}
+  else if(b.action==='extraTripPaid'||b.action==='extraTripDriverPaid'){
+   const x=usage.extraTrip,e=extraTripCharges(usage);if(usage.type!=='lifts'||usage.status!=='completed'||!x||!e)fail('Finish the extra return trip before recording payments.');
+   if(b.action==='extraTripPaid'){if(!e!.people.some(p=>p.name===b.name))fail('Passenger charge not found.');x!.paid=x!.paid.includes(b.name)?x!.paid.filter(n=>n!==b.name):[...x!.paid,b.name];}
+   else {if(!x!.driverFee)fail('There is no driver payout to record.');x!.driverPaid=!x!.driverPaid;}
+  }
   else if(b.action==='paid'){if(usage.type==='lifts')fail('Record lift payments on each individual lift.');if(usage.status!=='completed'||!charges(usage).people.some(p=>p.name===b.name))fail('Passenger charge not found.');usage.paid=usage.paid.includes(b.name)?usage.paid.filter(n=>n!==b.name):[...usage.paid,b.name];}
   else if(b.action==='driverPaid'){if(usage.status!=='completed'||usage.type!=='trip'||!usage.driverFee)fail('There is no driver payout to record.');usage.driverPaid=!usage.driverPaid;}
   else if(b.action==='reimburse'){const f=usage.fuels.find(f=>f.id===b.fuelId);if(!f)fail('Fuel claim not found.');if(reimbursementDue(f!)===0)fail('Fuel paid entirely with van cash does not need reimbursement.');f!.reimbursed=!f!.reimbursed;}
