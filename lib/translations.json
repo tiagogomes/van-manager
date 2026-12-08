@@ -466,5 +466,7 @@
   "One raffle ticket still settles one pilot’s lift.": "Um bilhete de rifa continua a pagar a subida de um piloto.",
   "The minimum must be between 1 and 40 pilot fares.": "O mínimo tem de estar entre 1 e 40 tarifas de piloto.",
   "Below the minimum, the pilots share the minimum charge. The exact split is shown after saving the lift.": "Abaixo do mínimo, os pilotos dividem o valor mínimo. A divisão exata é apresentada depois de guardar a subida.",
-  "This edit changes a paid pilot’s share of the minimum charge. Refund and mark affected cash payments unpaid before changing the passenger list.": "Esta alteração muda a parte de um piloto que já pagou no valor mínimo. Devolve e marca como por pagar os pagamentos em numerário afetados antes de alterar os passageiros."
+  "This edit changes a paid pilot’s share of the minimum charge. Refund and mark affected cash payments unpaid before changing the passenger list.": "Esta alteração muda a parte de um piloto que já pagou no valor mínimo. Devolve e marca como por pagar os pagamentos em numerário afetados antes de alterar os passageiros.",
+  "Choose an associate or enter another name.": "Escolhe um associado ou escreve outro nome.",
+  "Choose an associate or enter a storage location.": "Escolhe um associado ou escreve o local onde fica a chave."
 }
