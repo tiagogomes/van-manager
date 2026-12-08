@@ -468,5 +468,10 @@
   "Below the minimum, the pilots share the minimum charge. The exact split is shown after saving the lift.": "Abaixo do mínimo, os pilotos dividem o valor mínimo. A divisão exata é apresentada depois de guardar a subida.",
   "This edit changes a paid pilot’s share of the minimum charge. Refund and mark affected cash payments unpaid before changing the passenger list.": "Esta alteração muda a parte de um piloto que já pagou no valor mínimo. Devolve e marca como por pagar os pagamentos em numerário afetados antes de alterar os passageiros.",
   "Choose an associate or enter another name.": "Escolhe um associado ou escreve outro nome.",
-  "Choose an associate or enter a storage location.": "Escolhe um associado ou escreve o local onde fica a chave."
+  "Choose an associate or enter a storage location.": "Escolhe um associado ou escreve o local onde fica a chave.",
+  "Below the minimum number of paying pilots, only cash payments are accepted.": "Abaixo do número mínimo de pilotos pagantes, só são aceites pagamentos em numerário.",
+  "This passenger list is below the minimum. Return the recorded raffle tickets and mark those payments unpaid before changing the list.": "Esta lista fica abaixo do mínimo. Devolve os bilhetes de rifa registados e marca esses pagamentos como por pagar antes de alterar a lista.",
+  "Cash only: raffle tickets are not accepted below the minimum.": "Apenas numerário: não são aceites rifas abaixo do mínimo.",
+  "Previously recorded raffle tickets must be returned and changed to cash or unpaid.": "Os bilhetes de rifa já registados têm de ser devolvidos e os pagamentos alterados para numerário ou por pagar.",
+  "Previously recorded raffle ticket": "Bilhete de rifa registado anteriormente"
 }

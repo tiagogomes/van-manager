@@ -23,12 +23,14 @@ if(process.argv.includes('--seed')){
  assert.equal(state.usages.at(-1).rates.minimumPilots,4);await post({action:'start',id,km:1000});
  const people=[{name:'Ana',role:'pilot'},{name:'Bruno',role:'pilot'},{name:'Carla',role:'driver'},{name:'Support',role:'supporter'}];
  await post({action:'lift',id,people});state=await get();let u=state.usages.at(-1);const liftId=u.lifts[0].id;assert.deepEqual(charges(u).people.map(p=>p.cents),[500,500]);
- await post({action:'liftPayment',id,liftId,name:'Ana',method:'cash'});await post({action:'liftPayment',id,liftId,name:'Bruno',method:'raffle'});
- state=await get();u=state.usages.at(-1);assert.equal(charges(u).total,500);assert.equal(charges(u).raffleTickets,1);assert.equal(state.cashMovements.reduce((a,m)=>a+m.cents,0),500);
+ await post({action:'liftPayment',id,liftId,name:'Ana',method:'cash'});await post({action:'liftPayment',id,liftId,name:'Bruno',method:'raffle'},400);
+ state=await get();u=state.usages.at(-1);assert.equal(charges(u).total,1000);assert.equal(charges(u).raffleTickets,0);assert.equal(state.cashMovements.reduce((a,m)=>a+m.cents,0),500);
  const next=[...people,{name:'Guest Rita',role:'pilot'}];await post({action:'editLift',id,liftId,people:next},400);
  await post({action:'liftPayment',id,liftId,name:'Ana',method:'unpaid'});await post({action:'editLift',id,liftId,people:next});
- state=await get();u=state.usages.at(-1);assert.deepEqual(charges(u).people.map(p=>p.cents),[334,0,333]);assert.equal(state.cashMovements.reduce((a,m)=>a+m.cents,0),0);
- await post({action:'liftPayment',id,liftId,name:'Ana',method:'cash'});await post({action:'finish',id,km:1010,key:'QA cabinet'});
+ state=await get();u=state.usages.at(-1);assert.deepEqual(charges(u).people.map(p=>p.cents),[334,333,333]);assert.equal(state.cashMovements.reduce((a,m)=>a+m.cents,0),0);
+ await post({action:'liftPayment',id,liftId,name:'Ana',method:'cash'});
+ await post({action:'lift',id,people:[...next,{name:'Fourth pilot',role:'pilot'}]});state=await get();const eligibleLift=state.usages.at(-1).lifts.at(-1);await post({action:'liftPayment',id,liftId:eligibleLift.id,name:'Bruno',method:'raffle'});await post({action:'editLift',id,liftId:eligibleLift.id,people:next},400);
+ await post({action:'finish',id,km:1010,key:'QA cabinet'});
  cookie=committee;await get();await post({action:'settings',settings:{...settings,km:1010,minimumPilots:5}});state=await get();assert.equal(state.usages.at(-1).rates.minimumPilots,4);assert.equal(charges(state.usages.at(-1)).people.find(p=>p.name==='Ana').cashCents,334);
- console.log('PASS: committee authorization, settings bounds, booking snapshots, minimum cash/ticket calculations and safe passenger repricing.');
+ console.log('PASS: committee authorization, settings bounds, booking snapshots, cash-only minimum payments and tickets at the minimum and safe passenger repricing.');
 }

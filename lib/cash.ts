@@ -1,5 +1,5 @@
 import type {State,Usage,Lift,LiftPayment,Fuel,CashMovement} from './model.ts';
-import {liftFare} from './lift-pricing.ts';
+import {liftFare,liftPricing} from './lift-pricing.ts';
 
 export const cashBalance=(state:{cashMovements?:CashMovement[]})=>(state.cashMovements||[]).reduce((sum,m)=>sum+m.cents,0);
 export const reimbursementDue=(fuel:Fuel)=>fuel.cents-(fuel.vanCashCents||0);
@@ -11,6 +11,7 @@ export function setLiftPayment(state:State,usage:Usage,liftId:string,name:string
  if(!['cash','raffle','unpaid'].includes(String(method)))throw new Error('Choose cash, a raffle ticket or unpaid.');
  const lift=usage.lifts.find(l=>l.id===liftId);
  if(!lift||!lift.people.some(p=>p.name===name&&p.role==='pilot'))throw new Error('Paying pilot not found on this lift.');
+ if(method==='raffle'&&!liftPricing(usage,lift).raffleAllowed)throw new Error('Below the minimum number of paying pilots, only cash payments are accepted.');
  const fare=liftFare(usage,lift,name),before=liftPayment(usage,lift,name),delta=(method==='cash'?fare:0)-(before.method==='cash'?fare:0);
  if(cashBalance(state)+delta<0)throw new Error('This cash has already been spent. Reconcile the van balance before changing this payment.');
  const at=new Date().toISOString();

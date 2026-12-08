@@ -77,6 +77,7 @@ export function report(u:Usage,s:Settings,language:'pt-PT'|'en'='pt-PT') {
    lines.push((pt?'Subida ':'Lift ')+(index+1)+' · '+date(lift.at));
    const pricing=liftPricing(u,lift);
    if(pricing.pilotCount<pricing.minimum)lines.push((pt?'Mínimo: ':'Minimum: ')+pricing.minimum+(pt?' tarifas de piloto; total a dividir: ':' pilot fares; total to share: ')+money(pricing.total));
+   if(!pricing.raffleAllowed)lines.push(pt?'Apenas numerário: não são aceites rifas abaixo do mínimo.':'Cash only: raffle tickets are not accepted below the minimum.');
    if(!lift.people.some(p=>p.role==='driver'))lines.push(pt?'Sem condutor designado. Os pilotos têm de combinar a recolha da carrinha no topo.':'No designated driver. The pilots must arrange to retrieve the van from the top.');
    for(const p of lift.people) {
     const method=liftPayment(u,lift,p.name).method;
