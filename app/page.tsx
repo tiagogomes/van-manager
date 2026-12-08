@@ -66,9 +66,19 @@ function Dashboard() {
         const t = setTimeout(() => setToast(''), 6500);
         return () => clearTimeout(t);
     } }, [toast]);
-    useEffect(() => { if (!modal)
-        return; const close = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy)
-        setModal(''); }; document.addEventListener('keydown', close); const previous = document.activeElement as HTMLElement; const timer = setTimeout(() => document.querySelector<HTMLElement>('.dialog input, .dialog button')?.focus(), 50); return () => { clearTimeout(timer); document.removeEventListener('keydown', close); previous?.focus(); }; }, [modal, busy]);
+    // Focus belongs to opening/closing a dialog, not to background save state.
+    useEffect(() => {
+        if (!modal) return;
+        const previous = document.activeElement as HTMLElement | null;
+        const timer = setTimeout(() => document.querySelector<HTMLElement>('.dialog input, .dialog button')?.focus({ preventScroll: true }), 50);
+        return () => { clearTimeout(timer); previous?.focus({ preventScroll: true }); };
+    }, [modal]);
+    useEffect(() => {
+        if (!modal) return;
+        const close = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) setModal(''); };
+        document.addEventListener('keydown', close);
+        return () => document.removeEventListener('keydown', close);
+    }, [modal, busy]);
     async function act(payload: Record<string, unknown>, close = true, expectedVersion=data?.version) { setBusy(true); setError(''); try {
         const r = await fetch('/api/club', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Van-Language': language }, body: JSON.stringify({ ...payload, version: expectedVersion }) }), v = await r.json() as {
             error?: string;
