@@ -1,3 +1,4 @@
+import {liftFare,liftPricing} from './lift-pricing.ts';
 import {liftPayment,reimbursementDue} from './cash.ts';
 export type Person = { name: string; role: 'pilot' | 'driver' | 'supporter' };
 export type LiftPayment = { name:string; method:'unpaid'|'cash'|'raffle'|'legacy'; at:string; reference?:string };
@@ -5,10 +6,10 @@ export type Lift = { id: string; at: string; people: Person[]; payments?:LiftPay
 export type ExtraTrip = { origin:string; people:Person[]; arrivalKm:number|null; returnKm:number|null; driverFee:number; driverPaid?:boolean; paid:string[] };
 export type Fuel = { id: string; payer: string; cents: number; vanCashCents?:number; litres: number | null; km: number; at: string; reimbursed: boolean; note: string };
 export type CashMovement = {id:string;at:string;cents:number;kind:'lift-payment'|'lift-correction'|'fuel'|'adjustment';usageId?:string;liftId?:string;fuelId?:string;person?:string;note?:string};
-export type Usage = { id: string; type: 'lifts' | 'trip'; title: string; organiser: string; start: string; end: string; status: 'booked' | 'active' | 'completed' | 'cancelled'; entryKm: number | null; exitKm: number | null; startedAt?: string; finishedAt?: string; key?: string; people: Person[]; driverFee: number; driverPaid?: boolean; extraTrip?:ExtraTrip; rates: { lift: number; fuel: number; usage: number }; lifts: Lift[]; fuels: Fuel[]; paid: string[]; note: string };
-export type Settings = { club: string; currency: 'EUR'; lift: number; fuel: number; usage: number; key: string; km: number; email: string; autoEmail: boolean };
+export type Usage = { id: string; type: 'lifts' | 'trip'; title: string; organiser: string; start: string; end: string; status: 'booked' | 'active' | 'completed' | 'cancelled'; entryKm: number | null; exitKm: number | null; startedAt?: string; finishedAt?: string; key?: string; people: Person[]; driverFee: number; driverPaid?: boolean; extraTrip?:ExtraTrip; rates: { lift: number; minimumPilots?:number; fuel: number; usage: number }; lifts: Lift[]; fuels: Fuel[]; paid: string[]; note: string };
+export type Settings = { club: string; currency: 'EUR'; lift: number; minimumPilots?:number; fuel: number; usage: number; key: string; km: number; email: string; autoEmail: boolean };
 export type State = { settings: Settings; usages: Usage[]; passengerNames?:string[]; cashMovements?:CashMovement[]; password?: string; committeePassword?: string; owner?: string };
-export const initialState = (): State => ({ settings: { club: 'Aboua Aboua Parapente', currency: 'EUR', lift: 500, fuel: 18, usage: 12, key: 'Definir a localização da chave', km: 0, email: '', autoEmail: false }, usages: [] });
+export const initialState = (): State => ({ settings: { club: 'Aboua Aboua Parapente', currency: 'EUR', lift: 500, minimumPilots:1, fuel: 18, usage: 12, key: 'Definir a localização da chave', km: 0, email: '', autoEmail: false }, usages: [] });
 export function extraTripCharges(u:Usage) {
  const trip=u.type==='lifts'?u.extraTrip:undefined;
  if(!trip)return undefined;
@@ -24,7 +25,7 @@ export function charges(u: Usage) {
  const add = (name:string,value:number) => amounts.set(name,(amounts.get(name)||0)+value);
  const distance=u.type==='trip'&&u.exitKm!==null&&u.entryKm!==null?u.exitKm-u.entryKm:0;
  const fuel=Math.round(distance*u.rates.fuel), wear=Math.round(distance*u.rates.usage);
- if(u.type==='lifts') { for(const lift of u.lifts) for(const p of lift.people) if(p.role==='pilot') add(p.name,liftPayment(u,lift,p.name).method==='raffle'?0:u.rates.lift); }
+ if(u.type==='lifts') { for(const lift of u.lifts) for(const p of lift.people) if(p.role==='pilot') add(p.name,liftPayment(u,lift,p.name).method==='raffle'?0:liftFare(u,lift,p.name)); }
  else { const payers=u.people.filter(p=>p.role!=='driver'), total=fuel+wear+u.driverFee; payers.forEach((p,i)=>add(p.name,Math.floor(total/payers.length)+(i<total%payers.length?1:0))); }
  const extraTrip=extraTripCharges(u);
  if(extraTrip)for(const p of extraTrip.people)add(p.name,p.cents);
@@ -33,8 +34,8 @@ export function charges(u: Usage) {
   if(u.type==='lifts') for(const lift of u.lifts) {
    if(!lift.people.some(p=>p.name===name&&p.role==='pilot'))continue;
    const method=liftPayment(u,lift,name).method;
-   if(method==='cash'||method==='legacy')paidCents+=u.rates.lift;
-   if(method==='cash')cashCents+=u.rates.lift;
+   if(method==='cash'||method==='legacy')paidCents+=liftFare(u,lift,name);
+   if(method==='cash')cashCents+=liftFare(u,lift,name);
    if(method==='raffle')raffleTickets+=1;
   } else paidCents=u.paid.includes(name)?cents:0;
   const extra=extraTrip?.people.find(p=>p.name===name);
@@ -74,11 +75,13 @@ export function report(u:Usage,s:Settings,language:'pt-PT'|'en'='pt-PT') {
   lines.push('',pt?'Pagamentos por subida':'Payments by lift');
   for(const [index,lift]of u.lifts.entries()) {
    lines.push((pt?'Subida ':'Lift ')+(index+1)+' · '+date(lift.at));
+   const pricing=liftPricing(u,lift);
+   if(pricing.pilotCount<pricing.minimum)lines.push((pt?'Mínimo: ':'Minimum: ')+pricing.minimum+(pt?' tarifas de piloto; total a dividir: ':' pilot fares; total to share: ')+money(pricing.total));
    if(!lift.people.some(p=>p.role==='driver'))lines.push(pt?'Sem condutor designado. Os pilotos têm de combinar a recolha da carrinha no topo.':'No designated driver. The pilots must arrange to retrieve the van from the top.');
    for(const p of lift.people) {
     const method=liftPayment(u,lift,p.name).method;
     const label=method==='cash'?(pt?'numerário':'cash'):method==='raffle'?(pt?'rifa':'raffle ticket'):method==='legacy'?(pt?'pago anteriormente':'paid previously'):(pt?'por pagar':'unpaid');
-    lines.push(p.name+': '+(p.role==='pilot'?(method==='raffle'?(pt?'1 bilhete':'1 ticket'):money(u.rates.lift))+' — '+label+(liftPayment(u,lift,p.name).reference?' ('+liftPayment(u,lift,p.name).reference+')':''):(pt?'isento':'exempt')));
+    lines.push(p.name+': '+(p.role==='pilot'?(method==='raffle'?(pt?'1 bilhete':'1 ticket'):money(liftFare(u,lift,p.name)))+' — '+label+(liftPayment(u,lift,p.name).reference?' ('+liftPayment(u,lift,p.name).reference+')':''):(pt?'isento':'exempt')));
    }
   }
   lines.push((pt?'Numerário recebido nas subidas: ':'Cash received for lifts: ')+money(c.people.reduce((sum,p)=>sum+p.cashCents,0)),(pt?'Bilhetes de rifa utilizados: ':'Raffle tickets used: ')+c.raffleTickets);

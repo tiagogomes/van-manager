@@ -57,7 +57,8 @@ export async function POST(req:Request){const json=(data:unknown,status=200,head
  if(b.action==='passengerList'){
   s.passengerNames=passengerNames(b.names);
  }else if(b.action==='settings'){
-  const v=b.settings,oldKm=s.settings.km;s.settings={...s.settings,club:str(v.club,'club name',80),key:str(v.key,'key location'),km:int(v.km,'odometer'),lift:int(v.lift,'lift price',100000),fuel:num(v.fuel,'fuel rate',10000),usage:num(v.usage,'usage rate',10000),email:String(v.email||'').trim(),autoEmail:!!v.autoEmail};
+  const v=b.settings,oldKm=s.settings.km;s.settings={...s.settings,club:str(v.club,'club name',80),key:str(v.key,'key location'),km:int(v.km,'odometer'),lift:int(v.lift,'lift price',100000),minimumPilots:v.minimumPilots===undefined?(s.settings.minimumPilots??1):int(v.minimumPilots,'minimum pilot fares',40),fuel:num(v.fuel,'fuel rate',10000),usage:num(v.usage,'usage rate',10000),email:String(v.email||'').trim(),autoEmail:!!v.autoEmail};
+  if((s.settings.minimumPilots??1)<1)fail('The minimum must be between 1 and 40 pilot fares.');
   if(s.settings.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.settings.email))fail('Enter a valid club email.');if(s.usages.some(u=>u.status==='active')&&s.settings.km!==oldKm)fail('Finish the active usage before changing the odometer.');
   if(b.password)validPassword(b.password);if(b.committeePassword)validPassword(b.committeePassword);
   if(b.password&&b.committeePassword?b.password===b.committeePassword:b.password?await verifyPassword(b.password,s.committeePassword):b.committeePassword?await verifyPassword(b.committeePassword,s.password):false)fail('Use different passwords for associates and the committee.');
@@ -65,7 +66,7 @@ export async function POST(req:Request){const json=(data:unknown,status=200,head
  }else if(b.action==='cashCount'){
  const balance=int(b.balance,'counted cash',1000000),note=str(b.note,'a reason for the cash adjustment',300),delta=balance-cashBalance(s);if(delta)(s.cashMovements??=[]).push({id:crypto.randomUUID(),at:now(),cents:delta,kind:'adjustment',note});
  }else if(b.action==='book'){
-  if(!['trip','lifts'].includes(b.type))fail('Choose lifts or trip.');if(!isBookingDay(b.start)||!isBookingDay(b.end))fail('Choose valid booking dates (no times).');if(b.start<bookingDay(now()))fail('Choose today or a future day.');const u:Usage={id:crypto.randomUUID(),type:b.type,title:str(b.title,'a destination or flight area',100),organiser:str(b.organiser,'the organiser',80),start:b.start,end:b.end,status:'booked',entryKm:null,exitKm:null,people:[],driverFee:0,rates:{lift:s.settings.lift,fuel:s.settings.fuel,usage:s.settings.usage},lifts:[],fuels:[],paid:[],note:String(b.note||'').slice(0,1000)};validateSchedule(s,u);s.usages.push(u);
+  if(!['trip','lifts'].includes(b.type))fail('Choose lifts or trip.');if(!isBookingDay(b.start)||!isBookingDay(b.end))fail('Choose valid booking dates (no times).');if(b.start<bookingDay(now()))fail('Choose today or a future day.');const u:Usage={id:crypto.randomUUID(),type:b.type,title:str(b.title,'a destination or flight area',100),organiser:str(b.organiser,'the organiser',80),start:b.start,end:b.end,status:'booked',entryKm:null,exitKm:null,people:[],driverFee:0,rates:{lift:s.settings.lift,minimumPilots:s.settings.minimumPilots??1,fuel:s.settings.fuel,usage:s.settings.usage},lifts:[],fuels:[],paid:[],note:String(b.note||'').slice(0,1000)};validateSchedule(s,u);s.usages.push(u);
  }else{
   const u=s.usages.find(x=>x.id===b.id);if(!u)fail('Usage not found.');const usage=u!;
   if(b.action==='cancel'){if(usage.status!=='booked')fail('Only a booking can be cancelled.');usage.status='cancelled';}

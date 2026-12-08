@@ -458,5 +458,13 @@
   "Edit lift passengers": "Editar passageiros da subida",
   "Save passengers": "Guardar passageiros",
   "Add or remove people and adjust their roles. Existing pilots keep their payments; new pilots start unpaid.": "Adiciona ou remove pessoas e ajusta as suas funções. Os pilotos existentes mantêm os pagamentos; os novos pilotos ficam por pagar.",
-  "This changes only this lift. The extra-trip group and other lifts stay the same.": "Esta alteração aplica-se apenas a esta subida. O grupo da deslocação adicional e as outras subidas mantêm-se."
+  "This changes only this lift. The extra-trip group and other lifts stay the same.": "Esta alteração aplica-se apenas a esta subida. O grupo da deslocação adicional e as outras subidas mantêm-se.",
+  "Minimum pilot fares per lift": "Tarifas mínimas de piloto por subida",
+  "Minimum {n} pilot fares per lift": "Mínimo de {n} tarifas de piloto por subida",
+  "If fewer pilots fly, they share the minimum charge. Set 1 for the normal per-pilot fare.": "Se voarem menos pilotos, estes dividem o valor mínimo. Define 1 para aplicar apenas a tarifa normal por piloto.",
+  "Minimum {min} pilot fares: {amount} shared by {n} pilots.": "Mínimo de {min} tarifas de piloto: {amount} a dividir por {n} pilotos.",
+  "One raffle ticket still settles one pilot’s lift.": "Um bilhete de rifa continua a pagar a subida de um piloto.",
+  "The minimum must be between 1 and 40 pilot fares.": "O mínimo tem de estar entre 1 e 40 tarifas de piloto.",
+  "Below the minimum, the pilots share the minimum charge. The exact split is shown after saving the lift.": "Abaixo do mínimo, os pilotos dividem o valor mínimo. A divisão exata é apresentada depois de guardar a subida.",
+  "This edit changes a paid pilot’s share of the minimum charge. Refund and mark affected cash payments unpaid before changing the passenger list.": "Esta alteração muda a parte de um piloto que já pagou no valor mínimo. Devolve e marca como por pagar os pagamentos em numerário afetados antes de alterar os passageiros."
 }
