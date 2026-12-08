@@ -394,5 +394,19 @@
   "New committee password · optional": "Nova palavra-passe da direção · opcional",
   "Committee access has not been configured.": "O acesso da direção ainda não foi configurado.",
   "Unlock committee access": "Entrar como direção",
-  "Sign out": "Terminar sessão"
+  "Sign out": "Terminar sessão",
+  "Choose a listed name or type a guest name. Guests are not added to the list.": "Escolhe um nome da lista ou escreve o nome de um convidado. Os convidados não são adicionados à lista.",
+  "Name or guest name": "Nome ou nome do convidado",
+  "Passenger list": "Lista de passageiros",
+  "{n} names available as suggestions.": "{n} nomes disponíveis como sugestões.",
+  "Only the committee can edit this list. Guests can always be entered manually.": "Só a direção pode editar esta lista. Os nomes de convidados podem ser sempre escritos manualmente.",
+  "Manage passenger list": "Gerir lista de passageiros",
+  "Add, rename or remove names, one per line. Changes affect suggestions only; previous usage records keep their names.": "Adiciona, altera ou remove nomes, um por linha. As alterações afetam apenas as sugestões; os registos de utilização anteriores mantêm os nomes.",
+  "Passenger names": "Nomes dos passageiros",
+  "One name per line. Up to 500 names, with 80 characters per name.": "Um nome por linha. Até 500 nomes, com 80 caracteres por nome.",
+  "Save passenger list": "Guardar lista de passageiros",
+  "Only the committee can manage the passenger list.": "Só a direção pode gerir a lista de passageiros.",
+  "Use up to 500 passenger names.": "Introduz até 500 nomes de passageiros.",
+  "Each passenger name must contain 1–80 characters.": "Cada nome de passageiro tem de ter entre 1 e 80 caracteres.",
+  "Each passenger name can only appear once in the list.": "Cada nome de passageiro só pode aparecer uma vez na lista."
 }

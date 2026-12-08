@@ -1,6 +1,7 @@
 import {cashBalance,setLiftPayment,spendVanCash,reimbursementDue} from '@/lib/cash';
 import {bookingDay,bookingRange,validateBooking,isBookingDay} from '@/lib/bookings';
 import {translate,requestLanguage} from '@/lib/i18n';
+import {passengerNames} from '@/lib/passengers';
 import { env } from 'cloudflare:workers';
 import { initialState, charges, report, type State, type Usage, type Person, type Fuel } from '@/lib/model';
 export const dynamic = 'force-dynamic';
@@ -49,9 +50,12 @@ export async function POST(req:Request){const json=(data:unknown,status=200,head
  const role=await authenticated(req);if(!role)return json({error:'Unlock member access first.'},401);
  if(b.action==='logout'){const token=req.headers.get('cookie')?.match(/(?:^|;\s*)van_session=([^;]+)/)?.[1];if(token){const digest=await hash(token);await db().prepare('DELETE FROM club_sessions WHERE token IN (?,?)').bind(digest,'committee:'+digest).run();}return json({ok:true},200,{'Set-Cookie':'van_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'});}
  if(b.action==='settings'&&role!=='committee')return json({error:'Only the committee can change club settings.'},403);
+ if(b.action==='passengerList'&&role!=='committee')return json({error:'Only the committee can manage the passenger list.'},403);
  if(b.version!==version)return json({error:'The van was updated elsewhere. Refresh and try again.'},409);
  let completed:Usage|undefined;
- if(b.action==='settings'){
+ if(b.action==='passengerList'){
+  s.passengerNames=passengerNames(b.names);
+ }else if(b.action==='settings'){
   const v=b.settings,oldKm=s.settings.km;s.settings={...s.settings,club:str(v.club,'club name',80),key:str(v.key,'key location'),km:int(v.km,'odometer'),lift:int(v.lift,'lift price',100000),fuel:num(v.fuel,'fuel rate',10000),usage:num(v.usage,'usage rate',10000),email:String(v.email||'').trim(),autoEmail:!!v.autoEmail};
   if(s.settings.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.settings.email))fail('Enter a valid club email.');if(s.usages.some(u=>u.status==='active')&&s.settings.km!==oldKm)fail('Finish the active usage before changing the odometer.');
   if(b.password)validPassword(b.password);if(b.committeePassword)validPassword(b.committeePassword);
