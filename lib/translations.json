@@ -473,5 +473,21 @@
   "This passenger list is below the minimum. Return the recorded raffle tickets and mark those payments unpaid before changing the list.": "Esta lista fica abaixo do mínimo. Devolve os bilhetes de rifa registados e marca esses pagamentos como por pagar antes de alterar a lista.",
   "Cash only: raffle tickets are not accepted below the minimum.": "Apenas numerário: não são aceites rifas abaixo do mínimo.",
   "Previously recorded raffle tickets must be returned and changed to cash or unpaid.": "Os bilhetes de rifa já registados têm de ser devolvidos e os pagamentos alterados para numerário ou por pagar.",
-  "Previously recorded raffle ticket": "Bilhete de rifa registado anteriormente"
+  "Previously recorded raffle ticket": "Bilhete de rifa registado anteriormente",
+  "Add extra return trip": "Adicionar deslocação adicional",
+  "Add the journey from the starting place and back. Existing lifts and their payments are kept.": "Adiciona a deslocação de ida e volta desde o ponto de partida. As subidas e os pagamentos já registados são mantidos.",
+  "Arrival at flying site · km": "Chegada à zona de voo · km",
+  "Departure from flying site · km": "Saída da zona de voo · km",
+  "Use the reading on arrival, before the first mountain lift. Leave blank only if you have not arrived yet.": "Indica a leitura à chegada, antes da primeira subida. Deixa em branco apenas se ainda não chegaste à zona de voo.",
+  "Use the reading after the last lift, before driving back.": "Indica a leitura após a última subida, antes de iniciares o regresso.",
+  "Only select the people who travelled from the starting place. Mountain lift kilometres are excluded from this group’s costs.": "Seleciona apenas as pessoas que viajaram desde o ponto de partida. Os quilómetros das subidas são excluídos dos custos deste grupo.",
+  "An extra return trip can only be added to active or completed local lifts.": "Só é possível adicionar uma deslocação adicional a utilizações de subidas locais em curso ou concluídas.",
+  "This usage already has an extra return trip.": "Esta utilização já tem uma deslocação adicional.",
+  "The usage needs an entry odometer reading.": "A utilização precisa de uma leitura inicial do conta-quilómetros.",
+  "Enter the arrival reading from before the first lift.": "Indica a leitura à chegada, antes da primeira subida.",
+  "Arrival cannot be below the usage entry reading.": "A leitura à chegada não pode ser inferior à leitura inicial da utilização.",
+  "Departure cannot be below the arrival reading.": "A leitura à saída não pode ser inferior à leitura à chegada.",
+  "Enter the departure reading from after the last lift.": "Indica a leitura à saída, após a última subida.",
+  "Extra-trip readings cannot exceed the usage return reading.": "As leituras da deslocação adicional não podem ultrapassar a leitura final da utilização.",
+  "Leave blank if you have not started the return trip. Recording departure closes lift registration.": "Deixa em branco se ainda não iniciaste o regresso. O registo da saída encerra o registo de novas subidas."
 }

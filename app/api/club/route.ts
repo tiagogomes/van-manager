@@ -2,6 +2,7 @@ import {cashBalance,setLiftPayment,spendVanCash,reimbursementDue} from '@/lib/ca
 import {bookingDay,bookingRange,validateBooking,isBookingDay} from '@/lib/bookings';
 import {translate,requestLanguage} from '@/lib/i18n';
 import {passengerNames} from '@/lib/passengers';
+import {addExtraTrip} from '@/lib/extra-trip';
 import {updateLiftPeople} from '@/lib/lifts';
 import { env } from 'cloudflare:workers';
 import { initialState, charges, extraTripCharges, report, type State, type Usage, type Person, type Fuel } from '@/lib/model';
@@ -79,6 +80,10 @@ export async function POST(req:Request){const json=(data:unknown,status=200,head
     if(driverFee&&!group.some(p=>p.role==='driver'))fail('A driver fee requires a designated driver.');
     usage.extraTrip={origin:str(x.origin,'the starting place',100),people:group,driverFee,arrivalKm:null,returnKm:null,paid:[]};
    }
+  }else if(b.action==='addExtraTrip'){
+   const group=people(b.people,'trip'),driverFee=int(b.driverFee,'driver fee',1000000);
+   if(driverFee&&!group.some(p=>p.role==='driver'))fail('A driver fee requires a designated driver.');
+   addExtraTrip(usage,{origin:str(b.origin,'the starting place',100),people:group,driverFee,arrivalKm:b.arrivalKm===null?null:int(b.arrivalKm,'odometer'),returnKm:b.returnKm===null?null:int(b.returnKm,'odometer'),paid:[]});
   }else if(b.action==='extraTripArrival'||b.action==='extraTripReturn'){
    const x=usage.extraTrip;
    if(usage.type!=='lifts'||usage.status!=='active'||!x)fail('Start a lifts day with an extra return trip first.');
