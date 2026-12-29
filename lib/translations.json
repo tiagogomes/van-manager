@@ -489,5 +489,14 @@
   "Departure cannot be below the arrival reading.": "A leitura à saída não pode ser inferior à leitura à chegada.",
   "Enter the departure reading from after the last lift.": "Indica a leitura à saída, após a última subida.",
   "Extra-trip readings cannot exceed the usage return reading.": "As leituras da deslocação adicional não podem ultrapassar a leitura final da utilização.",
-  "Leave blank if you have not started the return trip. Recording departure closes lift registration.": "Deixa em branco se ainda não iniciaste o regresso. O registo da saída encerra o registo de novas subidas."
+  "Leave blank if you have not started the return trip. Recording departure closes lift registration.": "Deixa em branco se ainda não iniciaste o regresso. O registo da saída encerra o registo de novas subidas.",
+  "Edit filling": "Editar abastecimento",
+  "Edit fuel filling": "Editar abastecimento",
+  "Save fuel correction": "Guardar correção",
+  "Fuel correction": "Correção de abastecimento",
+  "Fuel fillings can only be edited on active or completed usages.": "Só é possível editar abastecimentos de utilizações em curso ou concluídas.",
+  "Fuel amount must be greater than zero and at most €10,000.": "O valor do abastecimento tem de ser superior a zero e não pode ultrapassar 10 000 €.",
+  "Club records changed. Close and reopen the fuel editor to load the latest filling.": "Os registos do clube foram atualizados. Fecha e volta a abrir a edição do abastecimento para carregar os dados mais recentes.",
+  "This filling is already reimbursed. Resolve the reimbursement and mark it pending in Expenses before changing its amount, payer or payment source.": "Este abastecimento já foi reembolsado. Regulariza o reembolso e marca-o como pendente em Despesas antes de alterares o valor, quem pagou ou a origem do pagamento.",
+  "Correct the receipt total and how it was paid. The reimbursement and van cash balance update when you save.": "Corrige o total do talão e a forma de pagamento. O reembolso e o saldo da caixa da carrinha são atualizados ao guardar."
 }

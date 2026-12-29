@@ -19,3 +19,6 @@
 .lift-retrieval{margin:12px;font-size:14px;line-height:1.5}
 .lift-payment-heading{flex-wrap:wrap}.lift-payment-heading>.btn{margin-left:auto}@media(max-width:450px){.lift-payment-heading>.btn{flex-basis:100%;margin-left:0}}
 @media(max-width:650px){.dialog .button-row{flex-direction:column;align-items:stretch}.dialog .button-row>.btn{width:100%;white-space:normal}}
+
+.expense-row>.fuel-actions{flex:0 0 auto;display:flex;flex-direction:column;align-items:stretch;gap:8px}.fuel-actions .btn{width:100%}.fuel-record-row{flex-wrap:wrap}.fuel-record-row>span:first-child{min-width:140px}
+@media(max-width:650px){.expense-row>.fuel-actions{flex-basis:100%}.fuel-record-row>span:first-child{flex-basis:100%}.fuel-record-row>.btn{width:100%;max-width:none}}

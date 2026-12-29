@@ -3,6 +3,7 @@ import {bookingDay,bookingRange,validateBooking,isBookingDay} from '@/lib/bookin
 import {translate,requestLanguage} from '@/lib/i18n';
 import {passengerNames} from '@/lib/passengers';
 import {addExtraTrip} from '@/lib/extra-trip';
+import {updateFuel} from '@/lib/fuel';
 import {updateLiftPeople} from '@/lib/lifts';
 import { env } from 'cloudflare:workers';
 import { initialState, charges, extraTripCharges, report, type State, type Usage, type Person, type Fuel } from '@/lib/model';
@@ -101,6 +102,10 @@ export async function POST(req:Request){const json=(data:unknown,status=200,head
    const vanCashCents=int(b.vanCashCents??0,'van cash',1000000);
    const fuel:Fuel={id:crypto.randomUUID(),payer:vanCashCents===cents?'Van cash':str(b.payer,'who paid',80),cents,vanCashCents,litres:b.litres===null?null:num(b.litres,'litres',500),km,at:now(),reimbursed:false,note:String(b.note||'').slice(0,500)};
    spendVanCash(s,usage,fuel);usage.fuels.push(fuel);
+  }
+  else if(b.action==='editFuel'){
+   const cents=int(b.cents,'fuel amount',1000000),vanCashCents=int(b.vanCashCents??0,'van cash',1000000);
+   updateFuel(s,usage,str(b.fuelId,'fuel filling'),{cents,vanCashCents,payer:vanCashCents===cents?'Van cash':str(b.payer,'who paid',80),litres:b.litres===null?null:num(b.litres,'litres',500),note:String(b.note||'').slice(0,500)});
   }
   else if(b.action==='finish'){if(usage.status!=='active')fail('This usage is not active.');if(usage.extraTrip&&(usage.extraTrip.arrivalKm===null||usage.extraTrip.returnKm===null))fail('Record arrival and departure at the flying site before finishing.');const km=int(b.km,'exit odometer');if(km<Math.max(usage.entryKm||0,usage.extraTrip?.returnKm||0)||usage.fuels.some(f=>f.km>km))fail('Exit odometer cannot be below entry or fuel readings.');if(usage.type==='lifts'&&!usage.extraTrip&&!usage.lifts.length)fail('Record at least one lift before finishing.');usage.exitKm=km;usage.key=str(b.key||s.settings.key,'key location');usage.note=String(b.note||usage.note).slice(0,1000);usage.finishedAt=now();usage.status='completed';s.settings.km=km;s.settings.key=usage.key;completed=usage;}
   else if(b.action==='extraTripPaid'||b.action==='extraTripDriverPaid'){
