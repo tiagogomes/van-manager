@@ -518,5 +518,7 @@
   "Extra-trip passengers can only be edited on active or completed local lifts with an extra trip.": "Só é possível editar os passageiros da deslocação adicional em utilizações de subidas locais em curso ou concluídas que tenham uma deslocação adicional.",
   "This edit changes a settled extra-trip payment. Resolve affected payments and mark them unpaid in the extra-trip section before changing the group.": "Esta alteração afeta um pagamento da deslocação adicional já liquidado. Regulariza os pagamentos afetados e marca-os como pendentes na secção da deslocação adicional antes de alterares o grupo.",
   "This extra-trip driver is already paid. Resolve the payout and mark the driver unpaid before changing the driver or fee.": "O condutor da deslocação adicional já foi pago. Regulariza o pagamento e marca-o como pendente antes de alterares o condutor ou a remuneração.",
-  "Club records changed. Close and reopen the extra-trip editor to load the latest group.": "Os registos do clube foram atualizados. Fecha e volta a abrir a edição da deslocação adicional para carregar o grupo mais recente."
+  "Club records changed. Close and reopen the extra-trip editor to load the latest group.": "Os registos do clube foram atualizados. Fecha e volta a abrir a edição da deslocação adicional para carregar o grupo mais recente.",
+  "Next step": "Próximo passo",
+  "Record return & finish": "Registar regresso e terminar"
 }

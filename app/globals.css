@@ -24,3 +24,5 @@
 @media(max-width:650px){.expense-row>.fuel-actions{flex-basis:100%}.fuel-record-row>span:first-child{flex-basis:100%}.fuel-record-row>.btn{width:100%;max-width:none}}
 
 .btn.danger-action{color:#b00026;border-color:#d6a5af}.btn.primary.danger-action{background:#b00026;border-color:#b00026;color:#fff}
+
+.extra-trip-readings>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:start;gap:12px}.extra-trip-readings dt{min-width:0}.extra-trip-readings dd{margin:0;white-space:nowrap}.extra-trip-readings>.is-next{border-color:#ce0030;box-shadow:0 0 0 1px #ce0030}.extra-trip-readings .next-step-label{display:block;margin-bottom:6px;color:#ae0029;font-size:13px;font-weight:650}.extra-trip-readings .reading-action{grid-column:1/-1;white-space:normal}.extra-trip-readings .btn{width:100%;white-space:normal}
